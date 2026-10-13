@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the nightly server backup
+
+[Timer]
+OnCalendar=<BACKUP_TIME>
+RandomizedDelaySec=<BACKUP_JITTER>
+Persistent=true
+
+[Install]
+WantedBy=timers.target
