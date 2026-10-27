@@ -1,0 +1,9 @@
+[Unit]
+Description=daily mailhold digest
+
+[Timer]
+OnCalendar=<DIGEST_TIME>
+Persistent=true
+
+[Install]
+WantedBy=timers.target
