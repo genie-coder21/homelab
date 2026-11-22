@@ -135,6 +135,45 @@ back and forth. Pods without the label are never touched.
 - **Drift correction is real.** An object changed by hand during debugging was put back within half a
   minute. Debug with that in mind.
 
+## Add-ons around the cluster
+
+Six small tools, each one a GitOps bundle with a pinned chart version. The long-running parts all sit on
+the server and run as ordinary users; the benchmark scanner is the one exception, starting a short-lived
+worker on each node for the length of a scan. Together they use roughly a tenth of a gigabyte of memory
+when idle. None of them opened a
+new port.
+
+| Add-on | Choice | Why |
+|---|---|---|
+| Cluster state as metrics | kube-state-metrics, scraped by the Prometheus that already existed outside the cluster; one Grafana dashboard | pending pods, stuck containers, restarts, short deployments and failed jobs on one page, without a second monitoring stack inside the cluster |
+| Pod logs | the existing log collector reads every pod's log through the Kubernetes API and ships it to the existing log store | one search box for hosts, containers and pods on both nodes; nothing has to run on the second node for it |
+| Backup of the management layer | Rancher Backup operator, a nightly archive with short retention, included in the normal nightly backup | the management layer's configuration no longer exists only inside the running cluster; application data is backed up separately |
+| Benchmark scans | Rancher's compliance operator with the CIS profile for k3s | a repeatable measurement of the cluster's configuration; a scan only reads |
+| Restart on config change | Reloader, opt-in per workload, restricted to GitOps-owned namespaces, ConfigMaps only | Kubernetes does not restart an app when its ConfigMap changes |
+| Right-sizing | Goldilocks with the VPA recommender only | suggested CPU and memory requests from real usage; nothing is resized automatically |
+
+**Why not the bundled monitoring chart.** It would be a second Prometheus and Grafana next to the ones
+already running, for well over a gigabyte of memory. Pointing the existing Prometheus at one small
+exporter gives the same answers.
+
+**The log collector's identity.** It has its own service account that can list pods and read pod logs and
+nothing else. That was checked with the API's own permission check before use: no access to secrets, no
+delete, no exec. Its token is kept in the server's encrypted credential store and handed to the collector
+at start.
+
+**The management backup's secrets are encrypted.** They are encrypted inside the archive with a key held
+in the server's encrypted credential store. The first archive was checked by decrypting every secret in
+it with that key.
+
+**Reloader and GitOps drift correction have to be introduced to each other.** Reloader triggers a restart
+by writing an annotation into the pod template. Drift correction sees a field that is not in git, puts it
+back, and the app restarts a second time. Each workload that opts in gets a rule telling the GitOps tool
+to ignore that one annotation. Tested with a throwaway app deployed through git: one ConfigMap change, one
+restart, bundle still in sync.
+
+**Recommender only.** The VPA updater and admission webhook are switched off. The recommender watches
+usage and writes suggestions; a person decides what to do with them.
+
 ## Deploying
 
 A deploy script runs the test suite as a gate, builds and pushes the images tagged with the git commit,

@@ -1,5 +1,36 @@
 # History
 
+## 2026-11-22: six add-ons, and a first benchmark scan
+
+Added in one sitting, each as its own GitOps bundle: cluster-state metrics with a dashboard, pod logs
+into the existing log store, a nightly backup of the management layer, a benchmark scanner, a
+restart-on-config-change controller, and a right-sizing recommender. The reasoning for each is in the
+README.
+
+How it was checked: a list of every pod with its restart count was saved before and compared after, and
+no pod that existed before had restarted. Every query on the new dashboard was run against Prometheus
+before the dashboard went in. The log reader's permissions were tested, including what it must not be
+able to do. The first backup archive was opened and every secret in it decrypted with the stored key.
+
+What broke, and how it was fixed:
+
+- **A collector option that exists for one source does not exist for the other.** An option valid on the
+  collector's Docker source is not accepted on its Kubernetes source; a relabel rule does the same job.
+  Lesson: a validation step must stop the rollout when it fails.
+- **A backup operator and its volume waited for each other.** The operator's pod needs the volume; the
+  bundle holding the volume had been told to wait for the operator. The volume bundle now waits for the
+  custom resource definitions only.
+- **The backup schedule is in UTC**, and the operator did not pick up a changed schedule until the backup
+  object was recreated. The time was chosen so the archive is always ready before the nightly backup
+  picks it up.
+- **Drift correction undid the restart controller's work.** Described in the README; solved with an
+  ignore rule per workload and proven with a throwaway app.
+- **The benchmark scan could not finish by itself.** The scanner starts one worker per node on the host
+  network and each worker hands its result to a collector through a cluster service address. On the
+  second node (WSL2, mirrored networking) a host-network pod cannot reach cluster service addresses.
+  Ordinary pods on that node are unaffected. The worker had finished its checks, so its result was
+  delivered to the collector from the server instead, and the scan completed in seconds.
+
 ## 2026-11-20: the GPU worker goes into use, with an automatic fallback
 
 The worker from the entry below is now used for real. A job is prepared for one machine or the other,
