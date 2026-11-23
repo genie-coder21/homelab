@@ -1,5 +1,27 @@
 # History
 
+## 2026-11-22 (later): audit log, Pod Security levels, network policies
+
+Hardening after the benchmark scan: an API audit log with a policy, token expiry, Pod Security levels
+and namespace network policies. The README has the design and how each step was
+tested.
+
+What broke, and how it was fixed:
+
+- **The first audit policy was too loud.** One controller's routine chatter made up half of the log. The
+  policy was tuned to drop that noise. The policy file is only read when the API server starts, so the
+  fix cost a second restart. Lesson: measure the policy's volume in the disposable cluster too, not
+  only that it loads.
+- **A namespace label set in two places made the GitOps tool redeploy one bundle every few seconds.**
+  The bundle ships its own namespace object, and the same label was also given through the bundle's
+  namespace-labels option. The object was applied without the label, the label was added, that counted
+  as drift, and round it went. Nothing restarted, but the new audit log filled with it, which is how it
+  was noticed within minutes. The label now lives in one place. Rule: the namespace-labels option is
+  only for bundles that do not define their namespace themselves.
+- **Containers outside the cluster are not hidden behind the node's address.** Under a deny-by-default
+  policy their traffic arrives with its own source address, so it is refused unless a rule allows it.
+  Lesson: test every kind of source before applying a policy to a real namespace.
+
 ## 2026-11-22: six add-ons, and a first benchmark scan
 
 Added in one sitting, each as its own GitOps bundle: cluster-state metrics with a dashboard, pod logs

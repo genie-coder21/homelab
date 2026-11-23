@@ -174,6 +174,38 @@ restart, bundle still in sync.
 **Recommender only.** The VPA updater and admission webhook are switched off. The recommender watches
 usage and writes suggestions; a person decides what to do with them.
 
+## Hardening the cluster against a benchmark
+
+Hardening steps taken after the benchmark scan. The API server settings live in a
+configuration-management role, like every other hardening setting on the host.
+
+| Control | How it is done here |
+|---|---|
+| API audit log | A policy file plus rotation, retention and compression flags, added through a k3s configuration drop-in so the installer's own config file is never edited |
+| What the audit policy records | Access to secrets, config maps and tokens is recorded as who, what and when, never the content; so are shells, port-forwards and proxies into pods; changes are recorded, with the request body where that helps to see what was changed |
+| Service-account tokens | Expire when they say they do; the server's silent extension is switched off |
+| Pod Security Standards | Pod Security admission, with the namespace labels kept in git. Enforcement at the strictest level was tested by confirming that a privileged pod is refused |
+| Network policies | Namespace-scoped ingress policies kept in git: pods of the same namespace may talk to each other, pods of other namespaces may not. Any other source needs its own rule with a port |
+
+**Try the audit policy somewhere disposable first.** A policy the API server does not accept stops it
+from starting. The policy and the flags were first mounted into a throwaway single-process cluster of the
+same version in a container: it started, a created secret was logged without its value, and a change by an
+admin user was logged with its body. Only then the real restart.
+
+**Restarting the control plane without touching the workloads.** A list of every pod with its restart
+count and unique id was saved before the restart and compared after: identical. The API was away for a
+few seconds; running containers are not children of the service and were not affected.
+
+**Check the token change before making it.** The API server counts how often a token is used past its
+real expiry. That counter was zero, so nothing was relying on the extension.
+
+**Network policies were measured in, not guessed.** Throwaway pods on both nodes and in two namespaces
+were tested from every kind of source: the local node, the other node, a container outside the cluster,
+the same namespace, another namespace. Applying deny-by-default to the test namespace first showed what a
+pod actually sees as the source in each case. The connection-tracking table was then read to confirm who really
+connects to the app pods. Low-risk namespaces went first. After each step, the paths that must work and
+the paths that must now be refused were both tested.
+
 ## Deploying
 
 A deploy script runs the test suite as a gate, builds and pushes the images tagged with the git commit,
