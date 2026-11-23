@@ -182,6 +182,8 @@ configuration-management role, like every other hardening setting on the host.
 | Control | How it is done here |
 |---|---|
 | API audit log | A policy file plus rotation, retention and compression flags, added through a k3s configuration drop-in so the installer's own config file is never edited |
+| Audit log off the server | A small dedicated forwarder follows the audit log and sends each line over the existing log-shipping path to the second machine, buffering on disk so nothing is lost in transit. It runs sandboxed and keeps no second copy on the server |
+| Process limit per pod | A per-pod process limit set in each node's kubelet configuration, so one runaway pod cannot exhaust a node |
 | What the audit policy records | Access to secrets, config maps and tokens is recorded as who, what and when, never the content; so are shells, port-forwards and proxies into pods; changes are recorded, with the request body where that helps to see what was changed |
 | Service-account tokens | Expire when they say they do; the server's silent extension is switched off |
 | Pod Security Standards | Pod Security admission, with the namespace labels kept in git. Enforcement at the strictest level was tested by confirming that a privileged pod is refused |

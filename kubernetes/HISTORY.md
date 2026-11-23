@@ -1,5 +1,24 @@
 # History
 
+## 2026-11-22 (later still): an off-host copy of the audit log
+
+The audit log is forwarded to the second machine, where the receiver that already takes the hosts' logs
+files it in a folder of its own.
+
+How: the audit log is readable by root only, and the host's normal log daemon deliberately does not run
+as root. Instead of loosening either, a second, single-purpose instance of the same log daemon runs as
+its own sandboxed service: one input (the audit log), one output (the forwarder with a disk queue), no
+local files. It remembers how far it has read, so a restart neither loses nor repeats lines. That was
+tested by counting lines on both sides before and after a restart.
+
+What broke: with every capability removed, the forwarder could not save its read position. Root without
+capabilities is stopped by ordinary file permissions like anyone else. The sandbox was adjusted
+minimally until the real paths worked. Lesson: "root with no capabilities" is a much smaller thing than root, which is the point, and it has to
+be tested with the real paths.
+
+Also new: a written inventory of everything the server ships to other machines, with size, growth,
+retention and where each destination is configured, and a rule that anything new gets a row.
+
 ## 2026-11-22 (later): audit log, Pod Security levels, network policies
 
 Hardening after the benchmark scan: an API audit log with a policy, token expiry, Pod Security levels
