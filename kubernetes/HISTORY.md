@@ -296,3 +296,26 @@ defeated that by being compressed archives, which look entirely new every night.
 unpacked, and the database dump is compressed in a way that keeps unchanged parts byte-identical. In a
 throwaway repository the unpacked copy added nothing on top of data the backup already holds, and a
 second dump taken minutes after the first added about a third of its size instead of all of it.
+
+## 2026-11-26: the cluster comes back by itself when the data disk is late
+
+The server's container runtime and the cluster both wait for the large data disk before they start,
+so that nothing ever runs against an empty folder. After a power cut that disk can take longer than
+usual to appear, and it may be checked for consistency first, which takes minutes on a disk this size.
+
+Three changes make that case recover with nobody at the keyboard:
+
+- Boot waits longer for the disk before moving on. A disk that is truly gone still does not block
+  the boot.
+- The disk's mount now pulls in the container runtime and the cluster. Whenever the disk is mounted,
+  at boot or later, both are started right after it.
+- The second node reaches the same data over the network, through the tunnel. It now retries its
+  network mounts every two minutes until they are there. The check reads the mount table only, so it
+  cannot hang on a server that is not answering. An app waiting on its mount guard then starts at its
+  next retry.
+
+One thing learned on the way: a service definition expands shell-style variables itself, so a small
+loop written inline came out empty. The loop lives in a script now.
+
+Verified: the health list (failed services, containers, pods) was identical before and after; the
+new settings were read back from the service manager; the retry script was run by hand.
