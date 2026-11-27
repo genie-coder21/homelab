@@ -1,0 +1,63 @@
+#!/bin/bash
+# hl-disk-clean [--force] : keep the server's system disk from filling with rebuildable leftovers.
+# Started by a timer every 30 minutes. A run only measures the disk (one df call) unless a trigger holds:
+#   * free space is below MIN_FREE_GB,
+#   * used space grew by GROWTH_GB or more since the last clean,
+#   * the last clean is older than MAX_AGE_DAYS,
+# or --force is given. A clean removes only what can be rebuilt or downloaded again and what nothing running uses:
+#   1. an optional application cache hook (APP_CACHE_HOOK): a script that trims caches of data directories not in use
+#   2. container images: tags of the IMAGE_PATTERN repositories older than the newest KEEP_BUILDS that no container
+#      uses, dangling images, and the build cache beyond CACHE_GB
+#   3. the cluster's image store: images no container uses
+# The unit runs it as root inside a systemd sandbox (read-only system, private network, only the paths below writable).
+
+# ---- CONFIG (site values; replace the placeholders) -------------------------------------------------------------
+MIN_FREE_GB=50
+GROWTH_GB=10
+MAX_AGE_DAYS=7
+KEEP_BUILDS=3
+CACHE_GB=10
+IMAGE_PATTERN='<REGISTRY_HOST>/<APP_IMAGE_PREFIX>-'     # repositories whose old tags may go
+APP_CACHE_HOOK='<PATH_TO_APP_CACHE_TRIM_SCRIPT>'        # optional; leave as is to skip
+STATE_DIR=/var/lib/hl-disk-clean                        # StateDirectory= of the unit
+# -------------------------------------------------------------------------------------------------------------------
+[ -r /etc/default/hl-disk-clean ] && . /etc/default/hl-disk-clean
+set -u
+mkdir -p "$STATE_DIR"
+gb() { df --output="$1" -BG / | tail -1 | tr -dc 0-9; }
+used=$(gb used); free=$(gb avail); now=$(date +%s)
+last_used=$(awk '{print $1}' "$STATE_DIR/state" 2>/dev/null || echo 0)
+last_at=$(awk '{print $2}' "$STATE_DIR/state" 2>/dev/null || echo 0)
+why=""
+[ "${1:-}" = "--force" ] && why="forced"
+[ -z "$why" ] && [ "$free" -lt "$MIN_FREE_GB" ] && why="free ${free} GB is under ${MIN_FREE_GB} GB"
+[ -z "$why" ] && [ "${last_used:-0}" -gt 0 ] && [ $((used - last_used)) -ge "$GROWTH_GB" ] && why="grew $((used - last_used)) GB since the last clean"
+[ -z "$why" ] && [ $(( (now - ${last_at:-0}) / 86400 )) -ge "$MAX_AGE_DAYS" ] && why="last clean is $(( (now - ${last_at:-0}) / 86400 )) days old"
+if [ -z "$why" ]; then
+  echo "ok: ${used} GB used, ${free} GB free: nothing to do"; exit 0
+fi
+echo "cleaning: $why (${used} GB used, ${free} GB free)"
+[ -r "$APP_CACHE_HOOK" ] && bash "$APP_CACHE_HOOK" 2>&1 | tail -1
+if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
+  keep=$(docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | grep -F "$IMAGE_PATTERN" | sort -r \
+         | awk -F'\t' '{n=split($2,a,":"); print a[n]}' | awk '!seen[$0]++' | head -n "$KEEP_BUILDS" | paste -sd'|' -)
+  in_use=$(docker ps -a --format '{{.Image}}' | sort -u)
+  n=0
+  for ref in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -F "$IMAGE_PATTERN"); do
+    tag=${ref##*:}
+    [ -n "$keep" ] && echo "$tag" | grep -qxE "$keep" && continue
+    echo "$in_use" | grep -qxF "$ref" && continue
+    docker rmi "$ref" >/dev/null 2>&1 && n=$((n+1))
+  done
+  echo "images: $n old tags removed"
+  docker image prune -f 2>&1 | tail -1
+  docker builder prune --max-used-space "${CACHE_GB}GB" -f 2>&1 | tail -1
+fi
+if command -v k3s >/dev/null; then
+  echo "cluster: $(k3s crictl rmi --prune 2>/dev/null | grep -c Deleted) unused images removed"
+fi
+used2=$(gb used); free2=$(gb avail)
+echo "$used2 $now" > "$STATE_DIR/state"
+echo "done: freed $((used - used2)) GB; now ${used2} GB used, ${free2} GB free"
+[ "$free2" -lt "$MIN_FREE_GB" ] && echo "WARNING: still under ${MIN_FREE_GB} GB free after cleaning: something else is filling the disk"
+exit 0

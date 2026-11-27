@@ -91,6 +91,7 @@ Secrets the gaming-pc needs (e.g. a notification token) are fetched once over SS
 - **Docker waits for the data disk.** A drop-in with `RequiresMountsFor=` makes Docker require the data disk's mount (see the trap below).
 - **Secrets only via `hl-compose`.** Stacks that need secrets carry a `${VAR:?}` guard.
 - **The build cache is capped**, after every build and daily.
+- **The system disk cleans itself.** A timer checks free space every half hour and runs `hl-disk-clean` when the disk is low, has grown by a set amount since the last clean, or a week has passed. It removes only rebuildable data that nothing running uses: old image tags of locally built images, dangling images, build cache beyond a cap, unused images in the cluster's image store, and application caches through an optional hook.
 
 ## Traps and lessons learned
 
@@ -102,6 +103,8 @@ Secrets the gaming-pc needs (e.g. a notification token) are fetched once over SS
 - **Replace default admin passwords immediately**, through the app's own API where possible, instead of hand-computing its password hash format. Then verify that the old default is rejected.
 - **Cloud CLI keys can be TPM-held too.** A small wrapper decrypts the key to a per-user tmpfs for a single call and deletes it afterwards, so the plaintext key file is never kept.
 - **Build caches grow without limit.** Repeated image rebuilds left about 255 GB of stale layers and took the system disk to 71 %. Trimming to a fixed size after each build and daily keeps recent layers (fast rebuilds) without the growth.
+- **Capping one kind of leftover is not enough.** With the build cache capped, the disk still filled: every deploy left more image tags, the cluster kept its own copies of old images, and an application accumulated many per-profile cache directories, each with its own re-downloadable components. The disk job now triggers on free space and on growth instead of on one artefact type, and prints what it freed.
+- **A sandboxed cleanup job needs a minimal, explicit permission grant to reach its targets.** Test the sandbox with the real command before installing it; a profile that is too strict fails quietly on the deletes.
 - **Docker can beat the disk at boot.** Without the mount dependency, containers start against the empty mountpoint and run "healthy" while blind. Make the dependency explicit and monitor for the symptom too.
 
 ## Auditing and integrity
