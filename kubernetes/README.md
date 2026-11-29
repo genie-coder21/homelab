@@ -208,6 +208,54 @@ pod actually sees as the source in each case. The connection-tracking table was 
 connects to the app pods. Low-risk namespaces went first. After each step, the paths that must work and
 the paths that must now be refused were both tested.
 
+## Sleep when idle: scale to zero on owned hardware
+
+In a cloud, scaling to zero saves money. On hardware you already own it saves memory and nothing else,
+so it is only worth doing for pods that are heavy and rarely used. Two mechanisms cover the two kinds
+of pod, and both wake a pod without anyone starting it by hand.
+
+| Kind of pod | What wakes it | Tool |
+|---|---|---|
+| A web app someone opens now and then | the first request | a wake-on-request service plus a plugin in the Traefik entry point |
+| A worker driven by events | work waiting for it | KEDA, an event-driven autoscaler |
+
+**Web apps.** The entry point asks the wake-on-request service before it forwards a request. If the app
+is asleep, a person in a browser gets a small waiting page, and anything that is not a page load (an
+API call, a webhook, a script) is simply held until the app answers, so callers never receive HTML they
+did not ask for. The waiting page is one self-contained file: no external fonts or scripts, a progress
+bar that runs a little longer than the measured start time so it finishes early instead of late, and it
+respects the reduced-motion setting. After thirty idle minutes the app goes back to zero.
+
+What made it reliable:
+
+- **Measure the start, then fix the probe.** An app can answer seconds before it is marked ready, when
+  its startup probe only looks every few seconds. Probing every second made the wait follow the app.
+- **Ready means routable.** The service reports an app ready only when the cluster actually routes to
+  it, and a short retry at the entry point covers the moment before the network rules catch up.
+- **In-cluster callers go through the entry point too.** A Service that other pods call by name was
+  pointed at the entry point, otherwise a call from inside the cluster would hit a sleeping app and fail.
+- **Keep-alive for busy apps.** An app that is working without incoming requests can renew its own stay
+  by telling the wake-on-request service to keep it up.
+- **Monitoring must not wake things.** The outside availability check is recognised and answered without
+  starting the app.
+- **The plugin is pinned in git.** Its source is generated into the repository at a fixed commit, so the
+  entry point downloads nothing when it starts.
+
+**Event-driven workers.** KEDA runs in its own namespace with the strict Pod Security level, a same-namespace
+network policy, and memory limits set from measured peaks. It may read Secrets only in its own
+namespace, so trigger credentials go through one cluster-wide authentication object instead of being
+copied around. It was verified with a throwaway workload that went from zero to one and back on a
+database trigger. Triggers are written to fail safe: an explicit stop is checked first and
+always reads as "no work", and a failed query changes nothing.
+
+**GitOps and scale to zero fight unless told not to.** Three things had to be settled:
+
+- A manifest that pins a replica count undoes every sleep at the next sync. The count was removed from
+  the manifests and the GitOps tool was told to ignore that field.
+- The autoscaler writes a certificate into two cluster objects at run time. The GitOps tool was told to
+  leave those fields alone, otherwise it would strip them and break the metrics API.
+- A chart with a fixed replica count wakes every sleeping worker on each upgrade.
+
 ## Deploying
 
 A deploy script runs the test suite as a gate, builds and pushes the images tagged with the git commit,

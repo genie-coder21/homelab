@@ -319,3 +319,29 @@ loop written inline came out empty. The loop lives in a script now.
 
 Verified: the health list (failed services, containers, pods) was identical before and after; the
 new settings were read back from the service manager; the retry script was run by hand.
+
+## 2026-11-29: pods that sleep when idle
+
+Rarely used pods now go to zero replicas and come back by themselves. A handful of web apps sleep after
+thirty idle minutes and wake on the first request, with a waiting page for people and held requests for
+everything else. KEDA was installed for the event-driven kind. The README has the design.
+
+How: the web apps were timed from zero first (container running, app answering, marked ready), and the
+waiting page's estimate comes from those numbers. Every wake was then measured in a real headless browser
+against an app the wake-on-request service itself had put to sleep, from inside the network and from
+outside, at desktop and phone size. The entry point was restarted once, with every change batched into
+that restart, and a health check of every pod and every address ran before and after.
+
+What broke, and how it was fixed:
+
+- **A route went live before its group was known.** The first app answered "not found" for about fifteen
+  seconds, because the route with the sleep step was applied before the wake-on-request service had seen
+  the app's label. For the others the label went first and the route second, and there was no gap.
+- **Removing a Service's selector left its old endpoints behind.** The Service kept sending some calls to
+  the old pod addresses, one of them dead. The stale objects were deleted by hand.
+- **The GitOps tool woke everything.** It restored the pinned replica count on each sync, so the count
+  left the manifests and the tool ignores the field.
+- **A new autoscaling object put an idle worker to sleep at its very first check.** An initial grace
+  period fixed that.
+- **Stopping an app seconds after waking it** led to one slow first request, rescued by the retry. With
+  a thirty-minute idle time that does not happen outside a test.
