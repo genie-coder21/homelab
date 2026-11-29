@@ -1,0 +1,86 @@
+# cli_tools - modern command-line tools on the server (2026-11-29).
+# Nothing stock is removed or replaced on disk; shortcuts exist only in the user's interactive shell.
+
+# From the Ubuntu repos: these get security updates through automatic security updates.
+cli_tools_apt:
+  - ripgrep      # rg      (grep)
+  - fd-find      # fdfind  (find)   -> /usr/local/bin/fd
+  - bat          # batcat  (cat)    -> /usr/local/bin/bat
+  - eza          # ls / tree
+  - zoxide       # z       (cd)
+  - fzf          # fuzzy finder
+  - gdu          # du, interactive
+  - duf          # df
+  - btop         # top
+  - sd           # sed
+  - git-delta    # delta   (diff)
+  - gping        # ping
+  - hyperfine    # time
+
+# Ubuntu names two binaries differently; give them their usual names.
+cli_tools_symlinks:
+  - { src: /usr/bin/fdfind, dest: /usr/local/bin/fd }
+  - { src: /usr/bin/batcat, dest: /usr/local/bin/bat }
+
+# Not in the Ubuntu repos: pinned GitHub release binaries, sha256 checked, installed to /usr/local/bin.
+# To update one: change version + url + sha256 (from the release page), run the playbook, refresh the file-integrity baseline.
+#   path   = the binary inside the archive
+#   raw    = the download is the binary itself, not an archive
+#   nested = an archive inside the archive (rustscan ships a tar.gz inside a zip)
+cli_tools_dir: /opt/cli-tools
+cli_tools_bin:
+  - name: dust
+    version: "1.2.8"
+    url: https://github.com/bootandy/dust/releases/download/v1.2.8/dust-v1.2.8-x86_64-unknown-linux-musl.tar.gz
+    sha256: 4480bb9a3936f23cd9a1d5681618821f7f431ae47af0794be99f2baa5a88a60f
+    path: dust-v1.2.8-x86_64-unknown-linux-musl/dust
+  - name: procs
+    version: "0.14.12"
+    url: https://github.com/dalance/procs/releases/download/v0.14.12/procs-v0.14.12-x86_64-linux.zip
+    sha256: 81964faf9d5cd0e9f399d5d0954fb6fe4d4d9f7d3cbec4507633df5a45b11713
+    path: procs
+  - name: trip
+    version: "0.13.0"
+    url: https://github.com/fujiapple852/trippy/releases/download/0.13.0/trippy-0.13.0-x86_64-unknown-linux-musl.tar.gz
+    sha256: aa2b7b2a0773f3cc04da691100419049950b690fe3736d25e24ac955b63d6056   # no published digest; hash of the 2026-11-29 download
+    path: trippy-0.13.0-x86_64-unknown-linux-musl/trip
+  - name: doggo
+    version: "1.4.2"
+    url: https://github.com/mr-karan/doggo/releases/download/v1.4.2/doggo-linux-x86_64.tar.gz
+    sha256: 634d88c92e1e98a8e5f6bc9758ca39a797f4237e4c542156e48c441be702742c
+    path: doggo
+  - name: xh
+    version: "0.26.3"
+    url: https://github.com/ducaale/xh/releases/download/v0.26.3/xh-v0.26.3-x86_64-unknown-linux-musl.tar.gz
+    sha256: cbbf53bd76007d57d95e4bed8ba7fb3b7fcec22af4bdfc1ff119cd5de351e74f
+    path: xh-v0.26.3-x86_64-unknown-linux-musl/xh
+  - name: rustscan
+    version: "2.4.1"
+    url: https://github.com/bee-san/RustScan/releases/download/2.4.1/x86_64-linux-rustscan.tar.gz.zip
+    sha256: f3a4365d939e3b81f25ba8c37852ce9ac9e938c3cc882c5b3e6fff6152c740be   # no published digest; hash of the 2026-11-29 download
+    nested: x86_64-linux-rustscan.tar.gz
+    path: rustscan
+  - name: starship
+    version: "1.27.0"
+    url: https://github.com/starship/starship/releases/download/v1.27.0/starship-x86_64-unknown-linux-musl.tar.gz
+    sha256: 10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89
+    path: starship
+  - name: atuin
+    version: "18.25.1"
+    url: https://github.com/atuinsh/atuin/releases/download/v18.25.1/atuin-x86_64-unknown-linux-musl.tar.gz
+    sha256: f2bc97588d5aa91f49b992298544e13776df044cb4baf606875c7cc8444e9e00
+    path: atuin-x86_64-unknown-linux-musl/atuin
+  - name: zellij
+    version: "0.46.1"
+    url: https://github.com/zellij-org/zellij/releases/download/v0.46.1/zellij-x86_64-unknown-linux-musl.tar.gz
+    sha256: 1633211357c236053b51d1ae6415c23f7ff71aaae8e087315e499ceca1b17fa4
+    path: zellij
+  - name: tldr          # tealdeer; the Ubuntu 24.04 copy (1.6.1) can no longer download its pages
+    version: "1.9.1"
+    url: https://github.com/tealdeer-rs/tealdeer/releases/download/v1.9.1/tealdeer-linux-x86_64-musl
+    sha256: 5a9c3f0691b9cf375ee5c99de802885f3d50498cf686a539e2ddda028eb6b4f6
+    raw: true
+
+# Whose interactive shell gets the shortcuts.
+cli_tools_user: "<ADMIN_USER>"
+cli_tools_home: "/home/<ADMIN_USER>"

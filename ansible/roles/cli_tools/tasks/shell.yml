@@ -1,0 +1,48 @@
+# Interactive-shell setup for one user. Everything lives in one file that ~/.bashrc sources,
+# so removing that one line in ~/.bashrc undoes all of it.
+- name: Config folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ cli_tools_user }}"
+    group: "{{ cli_tools_user }}"
+    mode: "0755"
+  loop:
+    - "{{ cli_tools_home }}/.config/hl"
+    - "{{ cli_tools_home }}/.config/atuin"
+
+- name: Shell shortcuts file
+  # why: aliases and hooks for interactive shells only; scripts and automation never load it
+  ansible.builtin.template:
+    src: cli-tools.bash.j2
+    dest: "{{ cli_tools_home }}/.config/hl/cli-tools.bash"
+    owner: "{{ cli_tools_user }}"
+    group: "{{ cli_tools_user }}"
+    mode: "0644"
+
+- name: atuin config (local only)
+  # why: no sync, no update check; history never leaves the box
+  ansible.builtin.template:
+    src: atuin-config.toml.j2
+    dest: "{{ cli_tools_home }}/.config/atuin/config.toml"
+    owner: "{{ cli_tools_user }}"
+    group: "{{ cli_tools_user }}"
+    mode: "0600"
+
+- name: starship config
+  # why: plain-text symbols (no special font needed over a remote session) + the k3s context
+  ansible.builtin.template:
+    src: starship.toml.j2
+    dest: "{{ cli_tools_home }}/.config/starship.toml"
+    owner: "{{ cli_tools_user }}"
+    group: "{{ cli_tools_user }}"
+    mode: "0644"
+
+- name: Source the shortcuts file from ~/.bashrc
+  # why: must be the last thing in .bashrc (bash-preexec wants to load last)
+  ansible.builtin.blockinfile:
+    path: "{{ cli_tools_home }}/.bashrc"
+    marker: "# {mark} cli_tools (Ansible role cli_tools)"
+    insertafter: EOF
+    block: |
+      [ -f ~/.config/hl/cli-tools.bash ] && . ~/.config/hl/cli-tools.bash

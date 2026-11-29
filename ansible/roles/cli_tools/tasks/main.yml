@@ -1,0 +1,49 @@
+# cli_tools - modern command-line tools on the server. Sub-tags: cli_apt, cli_bin, cli_shell.
+- name: Tools from the Ubuntu repos
+  # why: the repo copies get security updates automatically
+  ansible.builtin.apt:
+    name: "{{ cli_tools_apt }}"
+    state: present
+    install_recommends: false
+  become: true
+  tags: [cli_apt]
+
+- name: Usual names for fd and bat
+  # why: Ubuntu ships them as fdfind and batcat
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    state: link
+  loop: "{{ cli_tools_symlinks }}"
+  become: true
+  tags: [cli_apt]
+
+- name: Folders for downloads and unpacked releases
+  # why: explicit modes, because become runs with umask 027
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ cli_tools_dir }}"
+    - "{{ cli_tools_dir }}/dl"
+  become: true
+  tags: [cli_bin]
+
+- name: Pinned release binaries
+  # why: these are not in the Ubuntu repos
+  ansible.builtin.include_tasks:
+    file: binary.yml
+    apply:
+      tags: [cli_bin]     # a dynamic include does not pass its tags down by itself
+  loop: "{{ cli_tools_bin }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }} {{ tool.version }}"
+  tags: [cli_bin]
+
+- name: Shell setup for the user
+  ansible.builtin.import_tasks: shell.yml
+  tags: [cli_shell]

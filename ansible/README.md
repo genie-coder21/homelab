@@ -48,6 +48,16 @@ The rules that keep it safe:
 `playbooks/audit-compose.yml` reads every `compose.yaml` under `/opt` and fails if any service lacks
 `no-new-privileges`, a memory limit, a process limit or log rotation. It changes nothing.
 
+## Modern command-line tools
+
+A separate playbook, `cli-tools.yml`, with one role installs a set of modern replacements for the stock command-line tools on the server: ripgrep, fd, bat, eza, zoxide, fzf, dust, gdu, duf, btop, procs, sd, delta, tealdeer, gping, trippy, doggo, xh, RustScan, hyperfine, plus the starship prompt, atuin for shell history and zellij.
+
+- **Two sources.** Whatever the distribution packages comes from its repositories, so it is patched with the rest of the system. The rest are release binaries pinned in the role's defaults by version, address and sha256; a download that doesn't match the hash fails the run. Updating one means changing those three values and running the playbook again.
+- **Nothing stock is removed.** The new tools sit beside the originals. Scripts and automation keep calling the standard tools.
+- **Shortcuts are opt-in by shell type.** A single file, sourced from one marked line at the end of the admin's shell profile, holds the aliases, the prompt and the history hook. It exits immediately in a non-interactive shell, so nothing scripted ever meets an alias. Only tools with compatible everyday behaviour are aliased (listing, printing a file, the process viewer); search, find and disk-usage tools keep their own names because their options differ.
+- **History stays local.** The history tool is configured with sync and update checks off.
+- **The prompt** uses a plain-text symbol preset, so it needs no special font over a remote session, and shows the current Kubernetes context.
+
 ## Windows over SSH: what matters
 
 - **`ansible_shell_type` must match the sshd default shell on the PC.** Windows OpenSSH defaults to

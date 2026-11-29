@@ -11,6 +11,7 @@ Inventory groups: `linux` = the server (local connection), `cloud` = the vps (SS
 | `hardening_base` | `base` | both | process accounting, `compilers` group, umask 027, SysRq off, boot-loader password for editing only |
 | `hardening_systemd` | `systemd` | both | per-unit sandbox drop-ins generated from one dict |
 | `hardening_logging` | `logging` | both | remote log shipping vps → server → gaming-pc (the Windows end is `playbooks/logging-gaming-pc.yml`) |
+| `cli_tools` | `cli` | server | not hardening, own playbook: modern command-line tools from the distro repos plus pinned, hash-checked release binaries, and one shell shortcuts file |
 
 Further host- and VPS-specific roles are kept private.
 

@@ -1,0 +1,7 @@
+# Modern command-line tools on the server (2026-11-29).
+# Dry run first:  ansible-playbook playbooks/cli-tools.yml --check --diff
+# A second run must report changed=0. Touches no service.
+- name: Command-line tools (server)
+  hosts: linux
+  roles:
+    - { role: cli_tools, tags: [cli] }

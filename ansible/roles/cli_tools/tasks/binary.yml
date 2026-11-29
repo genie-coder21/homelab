@@ -1,0 +1,54 @@
+# One pinned release binary: download (hash checked) -> unpack -> copy to /usr/local/bin.
+- name: "Download {{ tool.name }}"
+  # why: the checksum pins the exact file; a changed upstream file fails the run
+  ansible.builtin.get_url:
+    url: "{{ tool.url }}"
+    dest: "{{ cli_tools_dir }}/dl/{{ tool.name }}-{{ tool.version }}-{{ tool.url | basename }}"
+    checksum: "sha256:{{ tool.sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: "Folder for {{ tool.name }}"
+  ansible.builtin.file:
+    path: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: "Unpack {{ tool.name }}"
+  # why: creates= keeps the second run at changed=0
+  ansible.builtin.unarchive:
+    src: "{{ cli_tools_dir }}/dl/{{ tool.name }}-{{ tool.version }}-{{ tool.url | basename }}"
+    dest: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}/{{ tool.nested | default(tool.path) }}"
+  become: true
+  when: not (tool.raw | default(false))
+
+- name: "Unpack the inner archive of {{ tool.name }}"
+  ansible.builtin.unarchive:
+    src: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}/{{ tool.nested }}"
+    dest: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}"
+    remote_src: true
+    owner: root
+    group: root
+    creates: "{{ cli_tools_dir }}/{{ tool.name }}-{{ tool.version }}/{{ tool.path }}"
+  become: true
+  when: tool.nested is defined
+
+- name: "Install {{ tool.name }} to /usr/local/bin"
+  # why: explicit 0755 so every user can run it (become umask is 027)
+  ansible.builtin.copy:
+    src: "{{ (cli_tools_dir ~ '/dl/' ~ tool.name ~ '-' ~ tool.version ~ '-' ~ (tool.url | basename)) if (tool.raw | default(false)) else (cli_tools_dir ~ '/' ~ tool.name ~ '-' ~ tool.version ~ '/' ~ tool.path) }}"
+    dest: "/usr/local/bin/{{ tool.name }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
