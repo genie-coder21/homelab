@@ -53,6 +53,14 @@ The home side has the VPS as its only peer and routes only the tunnel subnet int
 normal home traffic is untouched. `PersistentKeepalive` keeps the NAT mapping open, which
 is what lets a box with zero port forwards be reachable at all.
 
+The tunnel also carries a **pre-shared key**, mixed into every handshake on top of the
+normal key exchange. WireGuard's handshake rests on an elliptic curve, and traffic recorded
+today could be opened by a future quantum computer that breaks that curve. With a 256-bit
+symmetric key in the mix, a recording stays sealed. The key is generated on the home server,
+kept in its TPM-bound secret store, and written to a root-only file beside the private key
+on each end. An Ansible role owns all of it and switches both ends in the same step, without
+restarting the tunnel (see [ansible](../ansible/)).
+
 ### Reverse proxy on the VPS
 The proxy terminates TLS (Let's Encrypt, HTTP-01, auto-renewing) and passes `X-Real-IP`,
 `X-Forwarded-For` and `X-Forwarded-Proto`. Each home service is configured to trust the

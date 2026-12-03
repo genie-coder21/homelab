@@ -632,3 +632,32 @@ from the VPS side was confirmed to be blocked.
   rules, which breaks a DKIM signature that covers `To`. Use an outside address for
   deliverability tests.
 
+---
+
+## 2026-12-03: A post-quantum pre-shared key on the tunnel
+
+**Goal.** Protect the tunnel's traffic against "record now, decrypt later": WireGuard's
+handshake is an elliptic-curve exchange, which a large quantum computer could one day break.
+SSH on both machines already prefers a post-quantum hybrid key exchange.
+
+**What we chose.** WireGuard's own optional pre-shared key. It needs no new software, and a
+symmetric 256-bit key is not weakened in any practical way by quantum attacks. We looked at
+a separate post-quantum key-exchange daemon that rotates the pre-shared key every couple of
+minutes. It was not packaged for our distribution, so it would have meant a hand-built
+daemon on the internet-facing box. The built-in key was the better trade.
+
+**How.** A small Ansible role reads the key from the server's secret store at run time,
+writes it to a root-only file on each end, adds one line to each tunnel config so the key is
+loaded at every start, and then applies it to the running tunnel on both ends in a single
+task. The tunnel service is never restarted. A backup was taken first.
+
+**Traps.**
+- A key on only one end does not fail at once. The session keys already in use keep working
+  for a few minutes, then the next handshake fails and the tunnel goes quiet. Both ends must
+  change together, which is why the live switch is one task across both hosts.
+- A handshake seen right after the change proves nothing if it began before the change. We
+  noted the time after the role finished and waited for a newer handshake, which arrived at
+  the normal rekey interval. Only then did we call it working.
+
+**Result.** New handshake with the key, no packet loss, the same health-check output before
+and after on both machines, and a second run of the role reporting no changes.

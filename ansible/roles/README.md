@@ -11,6 +11,7 @@ Inventory groups: `linux` = the server (local connection), `cloud` = the vps (SS
 | `hardening_base` | `base` | both | process accounting, `compilers` group, umask 027, SysRq off, boot-loader password for editing only |
 | `hardening_systemd` | `systemd` | both | per-unit sandbox drop-ins generated from one dict |
 | `hardening_logging` | `logging` | both | remote log shipping vps → server → gaming-pc (the Windows end is `playbooks/logging-gaming-pc.yml`) |
+| `hardening_wireguard` | `wireguard` | both | pre-shared key on the WireGuard tunnel: key read from the secret store at run time, root-only key file, live switch on both ends in one task, never restarts the tunnel |
 | `cli_tools` | `cli` | server | not hardening, own playbook: modern command-line tools from the distro repos plus pinned, hash-checked release binaries, and one shell shortcuts file |
 
 Further host- and VPS-specific roles are kept private.

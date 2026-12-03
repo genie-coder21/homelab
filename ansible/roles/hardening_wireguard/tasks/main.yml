@@ -1,0 +1,43 @@
+# hardening_wireguard - key file, PostUp line, live switch. Never restarts the tunnel service.
+# Files and config lines come first because they have no live effect. The live switch is ONE task, so
+# both ends of a tunnel change within the same few seconds: a key on one end only fails the next
+# handshake, while the running session keys last a few minutes.
+- name: Pre-shared key file next to the private key (root only)
+  ansible.builtin.copy:
+    dest: "/etc/wireguard/{{ item.iface }}.psk"
+    content: "{{ lookup('ansible.builtin.pipe', 'sudo ' ~ hardening_wireguard_secret_cmd ~ ' get ' ~ item.secret) | trim }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ hardening_wireguard_tunnels[inventory_hostname] | default([]) }}"
+  loop_control: { label: "{{ item.iface }}" }
+  become: true
+  no_log: true
+  diff: false
+  register: hardening_wireguard_psk
+
+- name: The tunnel service loads the key at every start
+  ansible.builtin.lineinfile:
+    path: "/etc/wireguard/{{ item.iface }}.conf"
+    regexp: '^PostUp = wg set %i peer \S+ preshared-key '
+    line: "PostUp = wg set %i peer {{ item.peer }} preshared-key /etc/wireguard/{{ item.iface }}.psk"
+    insertafter: '^PostUp = wg set %i private-key '
+  loop: "{{ hardening_wireguard_tunnels[inventory_hostname] | default([]) }}"
+  loop_control: { label: "{{ item.iface }}" }
+  become: true
+
+- name: Is a pre-shared key live on the peer?
+  ansible.builtin.shell: "wg show {{ item.iface }} preshared-keys | awk -v p='{{ item.peer }}' '$1==p {print ($2==\"(none)\") ? \"none\" : \"set\"}'"
+  loop: "{{ hardening_wireguard_tunnels[inventory_hostname] | default([]) }}"
+  loop_control: { label: "{{ item.iface }}" }
+  become: true
+  changed_when: false
+  check_mode: false
+  register: hardening_wireguard_live
+
+- name: Switch the live tunnel to the key (no restart)
+  ansible.builtin.command: "wg set {{ item.item.iface }} peer {{ item.item.peer }} preshared-key /etc/wireguard/{{ item.item.iface }}.psk"
+  loop: "{{ hardening_wireguard_live.results }}"
+  loop_control: { label: "{{ item.item.iface }}", index_var: i }
+  become: true
+  when: item.stdout != 'set' or hardening_wireguard_psk.results[i].changed

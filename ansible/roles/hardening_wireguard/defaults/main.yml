@@ -1,0 +1,14 @@
+# hardening_wireguard - a pre-shared key on each WireGuard tunnel.
+# WireGuard's handshake uses an elliptic curve. Traffic recorded today could be decrypted by a future
+# quantum computer that breaks that curve. A 256-bit pre-shared key mixed into the handshake keeps a
+# recording sealed. Both ends of one tunnel name the SAME secret. The value lives in the server's
+# TPM-bound secret store and in a root-only file next to the private key on each end, never in this repo.
+# peer: the OTHER end's public key.
+# The command that prints a secret from the TPM-bound store (root only).
+hardening_wireguard_secret_cmd: /usr/local/sbin/hl-secret
+
+hardening_wireguard_tunnels:
+  server:
+    - { iface: wg1, peer: "<VPS_WG_PUBLIC_KEY>", secret: "<TUNNEL_PSK_SECRET_NAME>" }
+  vps:
+    - { iface: wg0, peer: "<SERVER_WG_PUBLIC_KEY>", secret: "<TUNNEL_PSK_SECRET_NAME>" }

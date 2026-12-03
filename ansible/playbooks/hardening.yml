@@ -13,6 +13,7 @@
     - { role: hardening_base,    tags: [base] }      # process accounting, compilers, umask, sysrq, boot loader
     - { role: hardening_systemd, tags: [systemd] }   # per-unit sandbox drop-ins
     - { role: hardening_logging, tags: [logging] }   # remote log shipping
+    - { role: hardening_wireguard, tags: [wireguard] } # pre-shared key on the tunnel, never restarts it
 
 - name: Server-only hardening
   hosts: linux
