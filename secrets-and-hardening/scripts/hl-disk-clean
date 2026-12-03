@@ -21,6 +21,7 @@ IMAGE_PATTERN='<REGISTRY_HOST>/<APP_IMAGE_PREFIX>-'     # repositories whose old
 APP_CACHE_HOOK='<PATH_TO_APP_CACHE_TRIM_SCRIPT>'        # optional; leave as is to skip
 STATE_DIR=/var/lib/hl-disk-clean                        # StateDirectory= of the unit
 # -------------------------------------------------------------------------------------------------------------------
+# shellcheck source=/dev/null  # optional site overrides, absent in this repo
 [ -r /etc/default/hl-disk-clean ] && . /etc/default/hl-disk-clean
 set -u
 mkdir -p "$STATE_DIR"
