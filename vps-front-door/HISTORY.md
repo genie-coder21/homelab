@@ -707,8 +707,8 @@ and the hardening playbook reports no changes.
 With the ML-KEM hybrid group offered first, the open question was how many real clients
 take it. The web server now writes one line per TLS connection to a separate file: the
 site, the TLS version, the key-exchange group that was negotiated, the cipher and the
-client's user agent. Only the first request of each connection is logged, so a long
-streaming session counts once.
+client's user agent. Only the first request of each connection is logged, so a
+long-lived connection counts once.
 
 **Design notes.**
 - The format and the "first request only" condition live in one shared config file, and
@@ -721,3 +721,11 @@ streaming session counts once.
 
 **Self-test.** A client offering the hybrid group is logged with it, a client limited to
 the classic curve is logged with that curve, and so is a TLS 1.2 client.
+
+**Same evening: one row per device.** A line per connection would grow for ever and says
+little, so a small timer job now folds the raw lines into one row per device every few
+minutes and empties the raw file. A device is the combination of site, app, user agent,
+TLS version and negotiated group, with a connection count and first and last seen; the
+client address is not part of the identity, because phones roam. The job runs in a tight
+systemd sandbox with no network access, and the table is capped in size so that scanners
+with random user agents cannot inflate it.
