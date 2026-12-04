@@ -661,3 +661,41 @@ task. The tunnel service is never restarted. A backup was taken first.
 
 **Result.** New handshake with the key, no packet loss, the same health-check output before
 and after on both machines, and a second run of the role reporting no changes.
+
+---
+
+## 2026-12-03: In-place release upgrade of the VPS, and ML-KEM for TLS and SSH
+
+**Goal.** Turn on the standardised post-quantum key exchange (ML-KEM) for the web server
+and SSH. Rather than build a custom crypto stack on the internet-facing box, we moved it
+to the next long-term release of the distribution, where the needed versions come from the
+normal package archive and are patched like everything else.
+
+**How.** Backup first, and a recovery path was verified before starting. The release
+upgrade ran with services up and kept every config file we had changed. Before rebooting
+we ran the config tests of the SSH daemon, the web server and the mail server under the
+new versions. Afterwards the whole hardening playbook ran in dry-run mode to list what the
+upgrade had reset.
+
+**Then the actual change.** One line in the web server's shared TLS settings puts the
+ML-KEM hybrid group first, with the classic curves behind it as fallback. The SSH
+daemon's pinned key-exchange list got the ML-KEM hybrid in front of the hybrid it already had.
+
+**Traps.**
+- The upgrader refuses to start while an earlier update is still waiting for a reboot.
+- The new release's default sudo implementation did not accept one existing rules file. The
+  classic implementation is still packaged and was selected instead.
+- A service unit was renamed, so a health checker that looked for the old name had to be
+  updated. The new unit ships its own sandbox, so our drop-in for it was retired instead of
+  ported, after an end-to-end test.
+- Third-party package sources are disabled by the upgrader and must be restored by hand,
+  with the suite name updated where the vendor uses one.
+- A config-only check looked right but did not prove the live daemon, because of a
+  handler-chaining bug in the SSH role (fixed, see [ansible](../ansible/)). A real
+  connection that insisted on the new algorithm showed it. The lesson: prove a crypto
+  change on the wire, not by printing the config.
+
+**Result.** A test client that offers the ML-KEM group negotiates it on every site; a
+client limited to the classic curve and a TLS 1.2 client still connect. An SSH client that
+allows only the ML-KEM hybrid connects. Services and monitoring recovered on their own,
+and the hardening playbook reports no changes.

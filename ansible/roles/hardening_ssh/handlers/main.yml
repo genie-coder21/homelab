@@ -1,7 +1,9 @@
 # Validate the WHOLE effective config before touching the daemon; a failed `sshd -t` stops the play here.
 - name: Validate and reload sshd
   ansible.builtin.command: /usr/sbin/sshd -t
-  changed_when: false
+  # Must report a change: a handler only notifies the next handler when it is 'changed'. With
+  # changed_when false the reload below would never run and a new drop-in would not be live.
+  changed_when: true
   notify: Reload sshd
 
 # reload (SIGHUP), never restart: established sessions stay up.

@@ -190,7 +190,9 @@ The drop-in also pins a modern algorithm set (post-quantum hybrid and curve25519
 exchange, AEAD ciphers, encrypt-then-MAC, Ed25519 and RSA host keys only) following the
 ssh-audit hardening guide for the distribution, and weak Diffie-Hellman moduli were
 filtered out. On the VPS the web server's global TLS default is also limited to TLS 1.2
-and 1.3, so no server block can fall back to older protocols.
+and 1.3, so no server block can fall back to older protocols. For the key exchange it
+offers the ML-KEM post-quantum hybrid group first and the classic curves after it, so
+current browsers get a quantum-resistant handshake and older devices connect as before.
 
 ### Tunnel health check
 `scripts/hl-tunnel-healthcheck` runs from a systemd timer every 5 minutes. It checks the
