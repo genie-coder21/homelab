@@ -699,3 +699,25 @@ daemon's pinned key-exchange list got the ML-KEM hybrid in front of the hybrid i
 client limited to the classic curve and a TLS 1.2 client still connect. An SSH client that
 allows only the ML-KEM hybrid connects. Services and monitoring recovered on their own,
 and the hardening playbook reports no changes.
+
+---
+
+## 2026-12-03: Measuring which clients negotiate the post-quantum key exchange
+
+With the ML-KEM hybrid group offered first, the open question was how many real clients
+take it. The web server now writes one line per TLS connection to a separate file: the
+site, the TLS version, the key-exchange group that was negotiated, the cipher and the
+client's user agent. Only the first request of each connection is logged, so a long
+streaming session counts once.
+
+**Design notes.**
+- The format and the "first request only" condition live in one shared config file, and
+  each HTTPS site pulls in a one-line snippet, so the sites' normal access logs are unchanged.
+- The survey file deliberately has a different extension from the access logs. The
+  intrusion detection reads the access logs by pattern and expects their format; a file in
+  another format would only produce parse failures there.
+- It has its own rotation and is readable only by the web server's log group, since it
+  holds client addresses.
+
+**Self-test.** A client offering the hybrid group is logged with it, a client limited to
+the classic curve is logged with that curve, and so is a TLS 1.2 client.
