@@ -729,3 +729,9 @@ TLS version and negotiated group, with a connection count and first and last see
 client address is not part of the identity, because phones roam. The job runs in a tight
 systemd sandbox with no network access, and the table is capped in size so that scanners
 with random user agents cannot inflate it.
+
+## 2026-12-06: the webmail page came back after a missing image
+
+The webmail page was restored after a locally built image went missing from the cluster's
+image store. The image was reloaded from the local build cache and the pod recreated. Lesson:
+after server upgrades, verify that every locally built image is still present.
