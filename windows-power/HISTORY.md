@@ -9,3 +9,7 @@
 **2026-10-13: public version.** User-specific install paths and documentation pointers were removed. The scripts are otherwise unchanged.
 
 **2026-11-03: gaming-pc notes.** The phone-sync apps were reinstalled through the package manager. Separately, phone sync turned out to be reliable only on the CPU-attached USB ports, not the chipset ports.
+
+**2026-12-05: gaming-pc notes.** A game-streaming host was installed on the PC itself, so its desktop can be viewed from other devices on the home network. The memory profile was enabled in firmware so the RAM runs at its rated speed; a hardware stress-test tool was installed to check it, and a one-hour memory test passed with no errors.
+
+**2026-12-06: gaming-pc notes.** The code editor was set up for Python and for cloud labs: language server, basic type checking, a cloud provider toolkit and SDK, and infrastructure-as-code editor support. A text-obfuscation Python library was installed for experiments.
