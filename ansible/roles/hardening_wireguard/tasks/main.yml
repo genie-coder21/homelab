@@ -2,9 +2,11 @@
 # Files and config lines come first because they have no live effect. The live switch is ONE task, so
 # both ends of a tunnel change within the same few seconds: a key on one end only fails the next
 # handshake, while the running session keys last a few minutes.
+# Several peers may share one interface: the config line is matched per peer key, and an entry may
+# name its own key file with `file:` (default: the interface name).
 - name: Pre-shared key file next to the private key (root only)
   ansible.builtin.copy:
-    dest: "/etc/wireguard/{{ item.iface }}.psk"
+    dest: "/etc/wireguard/{{ item.file | default(item.iface ~ '.psk') }}"
     content: "{{ lookup('ansible.builtin.pipe', 'sudo ' ~ hardening_wireguard_secret_cmd ~ ' get ' ~ item.secret) | trim }}\n"
     owner: root
     group: root
@@ -19,8 +21,8 @@
 - name: The tunnel service loads the key at every start
   ansible.builtin.lineinfile:
     path: "/etc/wireguard/{{ item.iface }}.conf"
-    regexp: '^PostUp = wg set %i peer \S+ preshared-key '
-    line: "PostUp = wg set %i peer {{ item.peer }} preshared-key /etc/wireguard/{{ item.iface }}.psk"
+    regexp: '^PostUp = wg set %i peer {{ item.peer | regex_escape }} preshared-key '
+    line: "PostUp = wg set %i peer {{ item.peer }} preshared-key /etc/wireguard/{{ item.file | default(item.iface ~ '.psk') }}"
     insertafter: '^PostUp = wg set %i private-key '
   loop: "{{ hardening_wireguard_tunnels[inventory_hostname] | default([]) }}"
   loop_control: { label: "{{ item.iface }}" }
@@ -36,7 +38,7 @@
   register: hardening_wireguard_live
 
 - name: Switch the live tunnel to the key (no restart)
-  ansible.builtin.command: "wg set {{ item.item.iface }} peer {{ item.item.peer }} preshared-key /etc/wireguard/{{ item.item.iface }}.psk"
+  ansible.builtin.command: "wg set {{ item.item.iface }} peer {{ item.item.peer }} preshared-key /etc/wireguard/{{ item.item.file | default(item.item.iface ~ '.psk') }}"
   loop: "{{ hardening_wireguard_live.results }}"
   loop_control: { label: "{{ item.item.iface }}", index_var: i }
   become: true

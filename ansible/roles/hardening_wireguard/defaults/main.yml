@@ -4,6 +4,7 @@
 # recording sealed. Both ends of one tunnel name the SAME secret. The value lives in the server's
 # TPM-bound secret store and in a root-only file next to the private key on each end, never in this repo.
 # peer: the OTHER end's public key.
+# file: optional key file name, for a second peer on the same interface (default: <iface>.psk).
 # The command that prints a secret from the TPM-bound store (root only).
 hardening_wireguard_secret_cmd: /usr/local/sbin/hl-secret
 
