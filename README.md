@@ -37,6 +37,7 @@ A small self-hosted infrastructure built and run at home: one always-on Ubuntu s
 | [windows-power](windows-power/) | Power-plan switching scripts and shortcuts for the gaming PC |
 | [ansible](ansible/) | The server as an Ansible control node for itself, the VPS and the gaming PC (the Windows side over OpenSSH), and the host hardening of both Linux machines as roles |
 | [kubernetes](kubernetes/) | A two-node k3s cluster built live next to the Docker host: native server, WSL2 agent on the gaming-pc, private registry, credstore-to-Secrets bridge, the VPN DNS trap, the platform layer (Rancher, Traefik entry point, Fleet GitOps, shared PostgreSQL, NFS), and pods that sleep when idle and wake on the first request |
+| [network-install](network-install/) | An install server that is off by default: new machines boot from the network once and install Ubuntu Server unattended, through proxy DHCP beside the home router, for UEFI with Secure Boot and old BIOS |
 | [roadmap](roadmap/) | Design notes for planned work: a ZFS rebuild, an Ansible rebuild, a two-node k3s cluster |
 
 ## Conventions

@@ -1,0 +1,13 @@
+[Unit]
+Description=hl-pxe: HTTP half of the network install server (installer image + per-machine answers)
+PartOf=hl-pxe.service
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/hl-pxe/pxe.env
+ExecStart=/usr/bin/python3 /usr/local/lib/hl-pxe/httpd.py
+RuntimeDirectory=hl-pxe
+RuntimeDirectoryMode=0750
+RuntimeMaxSec=3h
+Restart=no

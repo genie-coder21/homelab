@@ -1,0 +1,9 @@
+# hl-pxe: the one boot menu every network-booting machine gets first (same file for BIOS and UEFI).
+# It asks the install server whether THIS machine (by MAC address) is armed. Armed -> the install menu.
+# Not armed, or the server does not answer -> leave GRUB, and the firmware goes on to the machine's own disk.
+set timeout=0
+insmod http
+configfile (http,@IP@:@PORT@)/grub/$net_default_mac
+echo "hl-pxe: no install is armed for $net_default_mac - booting from disk"
+sleep 3
+exit

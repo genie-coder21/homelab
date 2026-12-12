@@ -1,0 +1,18 @@
+[Unit]
+Description=hl-pxe: network install server (proxy DHCP + TFTP), started by hand, stops by itself
+After=network-online.target
+Requires=hl-pxe-http.service
+After=hl-pxe-http.service
+
+[Service]
+# the "+" lines run outside the sandbox: they write the config and open/close UDP 67 in UFW
+ExecStartPre=+/usr/local/sbin/hl-pxe _conf
+ExecStartPre=+/usr/local/sbin/hl-pxe _fw open
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/run/hl-pxe-dnsmasq/dnsmasq.conf
+ExecReload=/bin/kill -HUP $MAINPID
+ExecStopPost=+/usr/local/sbin/hl-pxe _fw close
+RuntimeDirectory=hl-pxe-dnsmasq
+RuntimeDirectoryMode=0755
+RuntimeMaxSec=3h
+Restart=no
+# no [Install] section on purpose: it can never be enabled at boot

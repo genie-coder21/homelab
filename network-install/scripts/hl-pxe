@@ -1,0 +1,103 @@
+#!/bin/bash
+# hl-pxe: network install server for new machines (proxy DHCP + TFTP + HTTP), OFF unless switched on.
+# The router keeps handing out addresses; this only tells a network-booting machine where its boot file is.
+# SAFETY: nothing is answered unless a machine's MAC address was armed by hand (`install`), an armed machine is
+# installed ONCE, and the whole server stops by itself after HL_PXE_HOURS (default 3).
+#   hl-pxe on                       start the server (opens UDP 67 on the LAN interface while it runs)
+#   hl-pxe seen                     machines that asked for a network boot since `on` (MAC, firmware type)
+#   hl-pxe install <mac> <hostname> arm ONE machine: its next network boot WIPES ITS DISK and installs Ubuntu Server
+#   hl-pxe cancel <mac>             disarm it
+#   hl-pxe status | log             state + armed machines | install progress
+#   hl-pxe off                      stop the server, close the port
+# Settings: /etc/hl-pxe/pxe.env (see the CONFIG block below for what it must hold).
+set -euo pipefail
+# ---- CONFIG: /etc/hl-pxe/pxe.env must define these (placeholders, fill in for your site) ----
+#   PXE_IFACE=<LAN_INTERFACE>     PXE_IP=<SERVER_LAN_IP>      PXE_NET=<LAN_NETWORK>   PXE_MASK=<LAN_NETMASK>
+#   PXE_PORT=<HTTP_PORT>          PXE_USER=<ADMIN_USER>       PXE_TIMEZONE=<TIMEZONE>
+#   PXE_KERNEL_ARGS=""            HL_PXE_HOURS=3
+# ---------------------------------------------------------------------------------------------
+. /etc/hl-pxe/pxe.env
+RUN=/run/hl-pxe; DRUN=/run/hl-pxe-dnsmasq
+die() { echo "hl-pxe: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run with sudo"
+normmac() { local m; m=$(echo "$1" | tr 'A-F-' 'a-f:'); [[ $m =~ ^([0-9a-f]{2}:){5}[0-9a-f]{2}$ ]] || die "not a MAC address: $1"; echo "$m"; }
+active() { systemctl is-active -q hl-pxe.service && systemctl is-active -q hl-pxe-http.service; }
+since() { date -d "$(systemctl show -p ActiveEnterTimestamp --value hl-pxe.service)" "+%Y-%m-%d %H:%M:%S"; }
+
+case "${1:-status}" in
+_fw)   # called by the unit itself, so the port is closed again however the server stops
+  rule=(in on "$PXE_IFACE" to any port 67 proto udp)
+  case "$2" in
+    open)  ufw allow "${rule[@]}" comment 'hl-pxe: proxy DHCP, only while the install server runs' >/dev/null ;;
+    close) ufw delete allow "${rule[@]}" >/dev/null 2>&1 || true ;;
+  esac ;;
+_conf)  # called by the unit: dnsmasq config from pxe.env
+  install -d -m 0755 "$DRUN"; [ -f "$DRUN/hosts" ] || install -m 0644 /dev/null "$DRUN/hosts"
+  cat > "$DRUN/dnsmasq.conf" <<CONF
+# written by hl-pxe _conf from /etc/hl-pxe/pxe.env
+port=0
+interface=$PXE_IFACE
+bind-interfaces
+dhcp-range=$PXE_NET,proxy,$PXE_MASK
+dhcp-hostsfile=$DRUN/hosts
+dhcp-ignore=tag:!armed
+pxe-service=tag:armed,x86PC,"hl-pxe",grub/i386-pc/core
+pxe-service=tag:armed,BC_EFI,"hl-pxe",shimx64.efi
+pxe-service=tag:armed,X86-64_EFI,"hl-pxe",shimx64.efi
+enable-tftp
+tftp-root=/srv/hl-pxe/tftp
+tftp-port-range=30000,30100
+log-dhcp
+log-facility=-
+pid-file=$DRUN/dnsmasq.pid
+dhcp-leasefile=$DRUN/leases
+CONF
+  ;;
+on)
+  [ -s /srv/hl-pxe/http/iso/ubuntu.iso ] || die "no install image in /srv/hl-pxe/http/iso/ubuntu.iso"
+  ip -4 -o addr show "$PXE_IFACE" | grep -q " $PXE_IP/" || die "$PXE_IFACE does not have $PXE_IP"
+  systemctl start hl-pxe.service
+  sleep 1; active || die "did not start: journalctl -u hl-pxe -u hl-pxe-http -n 30"
+  echo "ON for at most ${HL_PXE_HOURS:-3} h on $PXE_IFACE ($PXE_IP). Nothing is answered until a machine is armed with: hl-pxe install <mac> <hostname>"
+  ;;
+off)
+  systemctl stop hl-pxe.service hl-pxe-http.service
+  echo "OFF"
+  ;;
+seen)
+  active || die "the server is off"
+  # every PXE firmware request since start, armed or not (dnsmasq logs ignored ones too)
+  journalctl -u hl-pxe.service --since "$(since)" --no-pager -o cat | python3 /usr/local/lib/hl-pxe/seen.py
+  ;;
+install)
+  [ $# -eq 3 ] || die "usage: hl-pxe install <mac> <hostname>"
+  mac=$(normmac "$2"); host=$3
+  [[ $host =~ ^[a-z][a-z0-9-]{1,30}$ ]] || die "hostname: lowercase letters, digits, dashes"
+  active || die "the server is off: hl-pxe on"
+  for known in $(ip -o link | grep -oE 'link/ether [0-9a-f:]{17}' | cut -d' ' -f2); do [ "$known" = "$mac" ] && die "$mac is one of THIS machine's own network cards"; done
+  hash=$(openssl rand -base64 30 | openssl passwd -6 -stdin)     # nobody knows this password: key-only SSH + passwordless sudo
+  python3 - "$RUN/armed/${mac//:/-}" "$mac" "$host" "$hash" <<'PY'
+import json, os, sys, time
+path, mac, host, h = sys.argv[1:]
+tmp = path + ".tmp"
+with open(tmp, "w") as f:
+    json.dump({"mac": mac, "hostname": host, "password_hash": h, "armed_at": time.time(), "first_boot": None}, f)
+os.chmod(tmp, 0o640)
+st = os.stat(os.path.dirname(path)); os.chown(tmp, st.st_uid, st.st_gid)
+os.replace(tmp, path)
+PY
+  grep -q "^$mac," "$DRUN/hosts" || echo "$mac,set:armed" >> "$DRUN/hosts"
+  systemctl kill -s HUP hl-pxe.service
+  echo "ARMED: $mac will be WIPED and installed as '$host' at its next network boot (once). Watch: hl-pxe log"
+  ;;
+cancel)
+  mac=$(normmac "$2"); rm -f "$RUN/armed/${mac//:/-}"; sed -i "/^$mac,/d" "$DRUN/hosts" 2>/dev/null || true
+  systemctl kill -s HUP hl-pxe.service 2>/dev/null || true; echo "disarmed $mac" ;;
+status)
+  if active; then echo "ON since $(since) (stops by itself after ${HL_PXE_HOURS:-3} h)"; else echo "OFF"; fi
+  for f in "$RUN"/armed/*; do [ -f "$f" ] && python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print("armed:",d["mac"],"->",d["hostname"],"(install started)" if d["first_boot"] else "(waiting for its network boot)")' "$f"; done
+  ufw status | grep -q 'hl-pxe' && echo "firewall: UDP 67 open on $PXE_IFACE" || echo "firewall: closed"
+  ;;
+log) journalctl -u hl-pxe-http.service -u hl-pxe.service --since "${2:-$(since)}" --no-pager -o short | grep -E 'hl-pxe-http|sent /srv|PXE' | cut -c1-220 ;;
+*) sed -n '2,14p' "$0"; exit 2 ;;
+esac
