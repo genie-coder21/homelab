@@ -55,7 +55,23 @@ if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
   docker builder prune --max-used-space "${CACHE_GB}GB" -f 2>&1 | tail -1
 fi
 if command -v k3s >/dev/null; then
-  echo "cluster: $(k3s crictl rmi --prune 2>/dev/null | grep -c Deleted) unused images removed"
+  # Not `crictl rmi --prune`: it also removes images of apps scaled to zero while idle, and a locally
+  # imported image (pull policy Never) can't be pulled back, so the app can't start again.
+  # Keep: local imports (docker.io/library/*), pinned images, anything a container uses.
+  keep=$(k3s crictl ps -a -o json 2>/dev/null | python3 -c 'import json,sys
+for c in json.load(sys.stdin).get("containers",[]): print(c["imageRef"])' | sort -u)
+  KEEP_RE=${KEEP_RE:-^docker\.io/library/}
+  n=0
+  while read -r id tags; do
+    k=0
+    grep -qF -- "$id" <<<"$keep" && k=1
+    for t in $tags; do grep -qE -- "$KEEP_RE" <<<"$t" && k=1; done
+    [ $k = 0 ] && k3s crictl rmi "$id" >/dev/null 2>&1 && n=$((n+1))
+  done < <(k3s crictl images -o json 2>/dev/null | python3 -c 'import json,sys
+for i in json.load(sys.stdin)["images"]:
+    t=" ".join(i.get("repoTags") or [])
+    if not i.get("pinned") and "pause" not in t: print(i["id"], t)')
+  echo "cluster: $n unused images removed (local imports + pinned kept)"
 fi
 used2=$(gb used); free2=$(gb avail)
 echo "$used2 $now" > "$STATE_DIR/state"
