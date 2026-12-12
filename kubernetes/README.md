@@ -274,3 +274,17 @@ they were. Helm's rollback gives the previous images back in one command.
 - WSL 2 mirrored mode: only userspace listening sockets receive inbound traffic; interface names change across restarts; the host's own address is the distro from inside. A tunnel the distro initiates sidesteps all three for the cluster.
 - NFSv4: nested exports on one filesystem inherit the parent's options; export separate bind mountpoints.
 - Changing a node's IP after registration: delete the node object and re-register, or the kubelet cert no longer matches.
+
+
+## A third node, and apps that float across three (2026-12-12)
+
+A spare laptop joined as a third node (how it was installed and prepared is in [network-install](../network-install/)). It reaches the server through the same WireGuard tunnel as the gaming-pc node, as a second peer, so flannel, the kubelet and NFS all ride inside it and the node keeps one cluster address on wire or Wi-Fi.
+
+- **Tainted on purpose.** Nothing is scheduled there unless its manifest tolerates the taint. Apps chosen for it also carry a preferred node affinity, so the laptop is their home and any later restart brings them back by themselves.
+- **What went there:** the cluster's management UI and a few light web apps whose state is in the shared PostgreSQL. Apps that need the big data drive did not: that drive is not shared to the laptop, and those apps keep floating between the server and the gaming-pc only.
+- **Addresses never change.** Every app is reached through the one Traefik entry point on the server, which follows the pod to whichever node it runs on.
+- **Config folders by NFS at the same path.** The server exports the apps' config folder to the node inside the tunnel and the node mounts it at the path the server uses, so one hostPath manifest works on all three nodes. A guard init container refuses to start on an empty mountpoint.
+- **Measured.** With the laptop cut out of the cluster abruptly, the apps were back on the server after 81 to 96 seconds, at the same addresses. One command moves an app to a named node: it closes every other node for new pods for the seconds the restart takes, then reopens them.
+- **Three-way pod traffic** needed the gaming-pc node's tunnel range widened to include the new peer; that was done live, without restarting the tunnel.
+
+**Trap: one bad chart reference stalls every GitOps update.** The first push that day changed nothing. Fleet reported the repository as stalled: an upstream Helm chart index had started redirecting to an OCI registry with a tag format Fleet rejects, and Fleet processes all bundles of a repository or none. The bundle list still showed everything as ready, from the last good commit. Pointing those charts straight at the OCI registry fixed it. After a push, check the repository's stalled condition, not just the bundles.
