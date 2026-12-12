@@ -42,3 +42,15 @@ Site values (interface, addresses, port, user, timezone) live in one settings fi
 - **Old-BIOS GRUB asks the router for its files.** Behind a proxy DHCP it reads the router's answer, not the proxy's, and stops because the router has no boot files. Building the server's address into the image as a prefix was not enough, because GRUB resets it at start; a small built-in config that sets the server and loads the menu fixed it.
 - **A sandbox that names a writable folder under the runtime directory fails if the folder does not exist yet.** Letting systemd create it as the unit's runtime directory solved that.
 - **Test with virtual machines on a private bridge.** A bridge with a pretend router in its own network namespace gives a full proxy-DHCP test without touching the real network. UEFI with Secure Boot and old BIOS were both installed this way before any real machine.
+
+
+## After the install: from fresh machine to cluster node
+
+A second Ansible role takes a machine this server installed and makes it a k3s agent node.
+
+- **One cluster address:** the node dials a WireGuard tunnel to the server and uses the tunnel address as its node address. Whichever network card is up, the cluster sees the same node.
+- **Wire first, Wi-Fi as fallback:** `scripts/hl-net-failover` checks that the wired link is up and that the router or the server answers through it. Three misses bring up Wi-Fi; the wire is retried every five minutes and the radio goes off again when it works. A flag file simulates a dead wire, so the whole path can be tested without touching a cable.
+- **Nothing lands there by accident:** the node is tainted. A pod runs on it only with a matching toleration and node selector.
+- **Laptop as a server:** `scripts/hl-node-power` applies low-power settings at boot; sleep is masked and the lid switch is ignored.
+- **Same hardening as the server:** the hardening roles read a shared set of files for every host in the nodes group.
+- **When firmware will not network-boot:** the installer can be started from a running Linux with kexec, using the kernel, ramdisk and command line the install server serves. See HISTORY.

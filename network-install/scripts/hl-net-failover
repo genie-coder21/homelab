@@ -1,0 +1,44 @@
+#!/bin/bash
+# Wire first, Wi-Fi only as fallback (and the Wi-Fi radio is off while the wire works: less power).
+# Every 20 s: is the wire usable (link up AND the router or the server answers through it)?
+#   3 misses  -> Wi-Fi on. If the wire still shows a link it is taken down, or the dead wire would keep the routes.
+#   on Wi-Fi  -> every 5 minutes the wire is tried again; when it answers, Wi-Fi goes off.
+# The cluster tunnel follows by itself: it re-handshakes from whichever address is up.
+# Test without touching the cable:  sudo touch /run/hl-net-failover.test   (simulates a dead wire once)
+# CONFIG: /etc/hl-node/net.env sets WIRE=<wired interface>, WIFI=<wireless interface>,
+# TARGETS="<router address> <server address>"
+. /etc/hl-node/net.env
+TESTFLAG=/run/hl-net-failover.test
+miss=0; mode=wire
+wire_ok() {
+  [ -e "$TESTFLAG" ] && return 1
+  [ "$(cat /sys/class/net/$WIRE/carrier 2>/dev/null)" = 1 ] || return 1
+  for t in $TARGETS; do ping -I "$WIRE" -c1 -W2 -q "$t" >/dev/null 2>&1 && return 0; done
+  return 1
+}
+wifi_on()  { rfkill unblock wlan; systemctl start "wpa_supplicant@$WIFI.service"; networkctl up "$WIFI" 2>/dev/null; }
+wifi_off() { systemctl stop "wpa_supplicant@$WIFI.service"; ip addr flush dev "$WIFI" 2>/dev/null; rfkill block wlan; }
+wifi_off
+while :; do
+  if [ "$mode" = wire ]; then
+    if wire_ok; then miss=0; else miss=$((miss+1)); echo "wire: no answer ($miss/3)"; fi
+    if [ "$miss" -ge 3 ]; then
+      echo "wire is dead: switching to Wi-Fi"
+      rm -f "$TESTFLAG"; miss=0; mode=wifi; since=$(date +%s)
+      wifi_on
+      [ "$(cat /sys/class/net/$WIRE/carrier 2>/dev/null)" = 1 ] && networkctl down "$WIRE"
+    fi
+    sleep 20
+  else
+    if [ $(( $(date +%s) - since )) -ge 300 ]; then
+      since=$(date +%s)
+      rm -f "$TESTFLAG"
+      networkctl up "$WIRE"
+      back=0; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 3; if wire_ok; then back=1; break; fi; done   # up to 30 s for link + DHCP
+      if [ "$back" = 1 ]; then echo "wire is back: Wi-Fi goes off"; mode=wire; miss=0; wifi_off; continue; fi
+      echo "wire still dead"
+      [ "$(cat /sys/class/net/$WIRE/carrier 2>/dev/null)" = 1 ] && networkctl down "$WIRE"
+    fi
+    sleep 20
+  fi
+done

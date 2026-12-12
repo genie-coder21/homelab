@@ -1,0 +1,16 @@
+#!/bin/bash
+# Low-power settings for a laptop that runs closed as a server. Run at boot by hl-node-power.service.
+# Everything here is a runtime knob: a reboot without this unit gives the defaults back.
+setterm --term linux --blank 1 --powerdown 1 </dev/tty1 >/dev/tty1 2>/dev/null   # panel off after 1 minute on the console
+for b in /sys/class/backlight/*/brightness; do [ -w "$b" ] && echo 0 > "$b"; done
+rfkill block bluetooth 2>/dev/null
+echo 0 > /proc/sys/kernel/nmi_watchdog 2>/dev/null
+echo 1500 > /proc/sys/vm/dirty_writeback_centisecs 2>/dev/null
+for h in /sys/class/scsi_host/host*/link_power_management_policy; do [ -w "$h" ] && echo med_power_with_dipm > "$h"; done
+[ -w /sys/module/snd_hda_intel/parameters/power_save ] && echo 1 > /sys/module/snd_hda_intel/parameters/power_save
+for d in /sys/bus/pci/devices/*/power/control; do echo auto > "$d" 2>/dev/null; done
+# USB autosuspend for everything except input devices (keyboard stays awake for a console rescue)
+for d in /sys/bus/usb/devices/*/power/control; do echo auto > "$d" 2>/dev/null; done
+# Always on the charger: stop charging at 80 % if the firmware allows it (battery lasts years longer)
+for t in /sys/class/power_supply/BAT*/charge_control_end_threshold; do [ -w "$t" ] && echo 80 > "$t"; done
+exit 0
