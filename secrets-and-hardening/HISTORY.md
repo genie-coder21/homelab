@@ -236,3 +236,12 @@ The rollout followed the standard: a health baseline first, a dry run, the apply
 One thing went wrong on the way: the audit search tool hung when run through a remote shell, because without a terminal it waits on standard input. Reading the log file directly avoids it.
 
 Lesson: write the profile from the daemon's real inventory, then let log-only mode find what the inventory missed. It is quicker than starting from a generic profile and loosening it, and it ends tighter.
+
+## 2026-12-14, later: both profiles enforcing
+
+With the log clean, both profiles were switched to enforce the same day. The order mattered: a real message was sent through the whole mail path while the profiles were still in the first stage, so a missing rule would have been logged instead of blocking mail. Nothing was logged. The mode variable was then changed, dry-run and applied. No restart was needed: every running process of both daemons reported the enforcing profile at once.
+
+A second message then travelled the same path under enforcement, the config test and reloads of both daemons worked, and the health check matched the baseline again. The blocking was proven directly, by starting a command under each profile as root: reading the system's password hashes under the proxy profile and running an ordinary tool from a shell under the mail profile were both refused by the kernel. A re-run of the role changed nothing, and the integrity baseline was refreshed.
+
+Lesson: test the real path before switching a profile to enforce, and prove the refusal afterwards. A profile that has never refused anything has not been tested.
+
