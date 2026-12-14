@@ -195,6 +195,20 @@ Design choices:
 
 Lessons: both units run in a private mount namespace, so the profiles need the flag that tolerates paths from outside the namespace. Every daemon in the mail family reads the machine identifier for logging, which only showed up in the log-only stage. And the audit search tool waits on standard input when run without a terminal, so over a remote shell it hangs unless told to read the log files.
 
+## Kernel-call filter and no writable-executable memory
+
+The same two daemons carry a third layer, set through the systemd sandbox role. AppArmor limits which files and programs a daemon can reach; this layer limits what it may ask the kernel to do, and what it may do with its own memory.
+
+- **A kernel-call allow-list.** Each daemon may only make the calls a normal network service needs. Mounting, loading kernel modules, tracing other processes, and the other calls that privilege-escalation exploits tend to lean on are refused before the kernel acts on them.
+- **A few extras subtracted by name.** The broad "ordinary service" group still contains the newer asynchronous I/O interface, the kernel keyring and the calls that read another process's memory. Neither daemon uses them, so they are removed from the list one by one.
+- **Memory is writable or executable, never both.** Code written into the process at run time cannot be made runnable. This only suits programs without a just-in-time compiler, which is why it is decided per unit.
+- **Refused softly.** A refused call returns an error to the program instead of killing it, so a rare legitimate code path degrades instead of taking the front door down.
+- **The mail daemon's distribution unit already ships most of this.** The role adds only the small subtraction on top and leaves the packaged sandbox as the base.
+
+How it is rolled out: the exact options are first tried in a throwaway unit, running the daemon's own config test and a small probe that attempts each refused call. Only then are they applied. A filter attaches when a process starts, so a change needs one planned restart at a quiet moment; a reload is not enough.
+
+This is one layer among several, alongside the AppArmor profiles and the other sandbox options.
+
 ## The hardening standard for every new service
 
 A checklist every new service follows, so hardening doesn't decay as things are added:
@@ -203,6 +217,7 @@ A checklist every new service follows, so hardening doesn't decay as things are 
 - **systemd units:** a sandbox entry in the dictionary, tested under `systemd-run` first, the score checked before and after, and a re-run of the role that changes nothing.
 - **Sites on the VPS:** inherit the shared TLS file; never redeclare its settings at the http level. Logs go where the intrusion detection and the log shipper already look. Reload the proxy after a config test, never restart it.
 - **Internet-facing daemons on the VPS:** the web proxy and the mail daemon each run under an AppArmor profile kept in the hardening role. A site or mail service that needs a new path gets a rule in the profile template, never a wider profile.
+- **Kernel-call filter:** internet-facing daemons also get a kernel-call allow-list and no writable-executable memory. A feature that needs a just-in-time compiler is a deliberate exception in the unit's entry, not a silent removal.
 - **Accounts:** system accounts without a shell or password; explicit file modes for anything a non-root reader needs.
 - **Logs:** a service that logs to journald needs nothing more; one that writes its own files gets one line in the log shipper's list.
 - **After a deliberate system change:** accept the new file-integrity baseline in the same session.

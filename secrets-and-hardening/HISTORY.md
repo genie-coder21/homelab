@@ -245,3 +245,14 @@ A second message then travelled the same path under enforcement, the config test
 
 Lesson: test the real path before switching a profile to enforce, and prove the refusal afterwards. A profile that has never refused anything has not been tested.
 
+## 2026-12-14, later still: a kernel-call filter on the same two daemons
+
+The owner's follow-up question was what else stands between a hijacked daemon and the rest of the machine. The answer was a kernel-call allow-list and a ban on memory that is both writable and executable, added to the web proxy's sandbox entry in the role.
+
+Reading the units first changed the plan. The mail daemon's packaged unit already carried both settings, so the work there shrank to a small addition. The second surprise came from a probe: the broad "ordinary service" group of calls still includes the newer asynchronous I/O interface on this version of the init system, and there is no named group for it. Those calls, the kernel keyring and the cross-process memory calls were subtracted by name for both daemons.
+
+One detail needed a test to settle. Added to the mail daemon's packaged allow-list, a plain subtraction kills the process that makes the call, because that is the unit's default action. The same subtraction with an error code attached refuses the call and lets the program carry on. Both forms were tried in a throwaway unit before either went near the real one.
+
+The rollout followed the standard: health baseline, options tried in a throwaway unit, dry run, apply, then one restart of each daemon at a quiet moment with an empty mail queue. Afterwards the health check matched the baseline, both daemons reloaded cleanly, encrypted sessions worked on the web and mail ports, local delivery worked, and two real messages travelled the whole mail path. A re-run of the role changed nothing and the integrity baseline was refreshed.
+
+Lesson: check what a group name really contains on the version you run. The name promised less than the list delivered.
