@@ -224,3 +224,15 @@ Lesson: cap the disk, not one kind of file. Each earlier fix capped the artefact
 A small internal web app wouldn't start: its pod reported that its image was missing, and its pull policy forbids fetching one. The image had been built locally and imported straight into the cluster's image store, so there is no registry to pull it back from. The cause was `hl-disk-clean`'s last step. It used the container runtime's "remove every unused image" prune, and the app sleeps at zero replicas when nobody is using it. While it slept, its image counted as unused. With the disk below the free-space limit the clean was running every half hour, so any idle stretch was enough.
 
 The prune was replaced with an explicit loop that keeps three kinds of image: locally imported ones (identified by the default-library name prefix, which also covers official images), pinned images such as the pod sandbox image, and anything a container still uses. Everything else is removed as before, because it can be pulled again. A regex setting adds extra keeps. Asking the cluster API which images the workloads name would be more precise, but the job runs with no network access by design, so it uses a rule based on image names. A dry run inside the same sandbox confirmed that no local image would be touched; then the app's image was re-imported and the pod recreated.
+
+## 2026-12-14: AppArmor profiles for the proxy and the mail daemon
+
+A question from the owner started this: if a new flaw is found in one of the services, how far does an attacker get? The answer for containers and cluster pods was already "inside a confined process". The two internet-facing daemons on the VPS now each have an AppArmor profile in addition to the systemd sandbox.
+
+Both profiles were written from an inventory of what the daemons really touch: the proxy's full configuration dump, its open files and temporary directories; the mail daemon's settings, lookup tables, queue layout, chroot and service table. They went into the VPS hardening role as templates with a mode variable per daemon, plus tasks that syntax-check, load and (for a rollback) unload them.
+
+The rollout followed the standard: a health baseline first, a dry run, the apply, then one planned restart of each daemon at a quiet moment so the profiles could attach. The health check matched the baseline afterwards. The daemons were then exercised: every public site, a config test, reloads, an encrypted session on the mail port and local deliveries. The staged rollout found one missing rule, the machine identifier that every mail daemon reads for logging. After adding it the log stayed empty, a re-run of the role changed nothing, and the integrity baseline on the VPS was refreshed.
+
+One thing went wrong on the way: the audit search tool hung when run through a remote shell, because without a terminal it waits on standard input. Reading the log file directly avoids it.
+
+Lesson: write the profile from the daemon's real inventory, then let log-only mode find what the inventory missed. It is quicker than starting from a generic profile and loosening it, and it ends tighter.

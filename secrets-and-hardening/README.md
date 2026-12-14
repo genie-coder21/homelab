@@ -178,6 +178,23 @@ The check after a scan reconciles changed files against the package manager's re
 
 A SCAP scanner checks the hosts against published security benchmarks on a schedule, read-only. Its results guide hardening work and stay private. A benchmark score is treated as a planning tool, not a compliance claim. The benchmark content was reviewed for writes before its first run.
 
+## Mandatory access control for the internet-facing daemons
+
+The systemd sandbox limits what a unit can see. AppArmor adds a second, independent limit inside the kernel: a per-program list of the files, capabilities and sockets that program may use. The two daemons on the VPS that take traffic from the internet, the web proxy and the mail daemon, each have their own profile, written for this setup and kept as templates in the VPS hardening role.
+
+The point is damage control for a flaw nobody knows about yet. A profile does not stop a bug from being exploited, but code running inside the daemon afterwards can only do what the daemon normally does. Starting a shell, reading another service's keys, writing a scheduled job or running a downloaded tool are refused by the kernel, even for root inside that process. What stays possible is whatever the daemon legitimately needs (the proxy must read its own certificates and reach its backends), which is why the profiles are kept narrow.
+
+Design choices:
+
+- **The proxy profile** covers the master and its workers: read its configuration, certificates and web roots; write its logs, temporary files and pid file; network sockets; the few capabilities needed to bind the web ports and drop to an unprivileged user.
+- **The mail profile is one profile for the whole daemon family.** It attaches when the master process starts, and every worker the master spawns inherits it. It allows the configuration and lookup tables, the queue directory (which is also the chroot), the mail certificate only, local delivery targets and the daemons' own binaries. Per-daemon profiles would be tighter but far more to maintain; one family profile already removes shells and the rest of the filesystem.
+- **The command-line mail tools stay outside the profile,** because scheduled jobs and the administrator call them.
+- **Profiles are rolled out in two stages.** They are loaded in log-only mode first, the daemon is exercised (every site, a config test, reloads, mail in and out), and the audit log is read. Each logged line is either a rule to add or something that should be blocked. Only then does the mode variable change to enforce.
+- **The role never restarts the daemons.** It syntax-checks a profile before it reaches the profile directory and replaces it in the kernel in place. A profile attaches when a process starts, so the first load needs one planned restart of each daemon; every later edit, including the switch to enforce, applies to the running processes at once.
+- **Own file names,** so a profile shipped later by a package cannot overwrite them.
+
+Lessons: both units run in a private mount namespace, so the profiles need the flag that tolerates paths from outside the namespace. Every daemon in the mail family reads the machine identifier for logging, which only showed up in the log-only stage. And the audit search tool waits on standard input when run without a terminal, so over a remote shell it hangs unless told to read the log files.
+
 ## The hardening standard for every new service
 
 A checklist every new service follows, so hardening doesn't decay as things are added:
@@ -185,6 +202,7 @@ A checklist every new service follows, so hardening doesn't decay as things are 
 - **Containers:** every compose service states `no-new-privileges`, a memory limit and a process limit sized at about three times the measured peak, and log rotation, even where the daemon default already covers it. A read-only playbook fails if any service lacks one. Secrets only through `hl-compose`. Publish no port you don't need; anything reachable through the VPS gets matching firewall rules on both sides.
 - **systemd units:** a sandbox entry in the dictionary, tested under `systemd-run` first, the score checked before and after, and a re-run of the role that changes nothing.
 - **Sites on the VPS:** inherit the shared TLS file; never redeclare its settings at the http level. Logs go where the intrusion detection and the log shipper already look. Reload the proxy after a config test, never restart it.
+- **Internet-facing daemons on the VPS:** the web proxy and the mail daemon each run under an AppArmor profile kept in the hardening role. A site or mail service that needs a new path gets a rule in the profile template, never a wider profile.
 - **Accounts:** system accounts without a shell or password; explicit file modes for anything a non-root reader needs.
 - **Logs:** a service that logs to journald needs nothing more; one that writes its own files gets one line in the log shipper's list.
 - **After a deliberate system change:** accept the new file-integrity baseline in the same session.
