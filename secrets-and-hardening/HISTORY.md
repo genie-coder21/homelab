@@ -256,3 +256,7 @@ One detail needed a test to settle. Added to the mail daemon's packaged allow-li
 The rollout followed the standard: health baseline, options tried in a throwaway unit, dry run, apply, then one restart of each daemon at a quiet moment with an empty mail queue. Afterwards the health check matched the baseline, both daemons reloaded cleanly, encrypted sessions worked on the web and mail ports, local delivery worked, and two real messages travelled the whole mail path. A re-run of the role changed nothing and the integrity baseline was refreshed.
 
 Lesson: check what a group name really contains on the version you run. The name promised less than the list delivered.
+
+## 2026-12-14: a second thing that deletes unused images
+
+Three days later the same app lost its image again, with the fixed cleanup job reporting nothing removed. The cluster's node agent has its own image garbage collector. When the disk holding the image store passes a high-water mark (85% by default), it deletes images that no container is using until usage drops back to a low-water mark, and a scaled-to-zero app has no container. The lasting fix works at the container runtime level: locally built images are now **pinned**, a label the runtime reports to the node agent, whose garbage collector always skips pinned images. The app's deploy script pins every new build, and the other locally imported app was pinned too. Lesson: image-store pressure makes every unused image fair game, so keep the image-store disk well below the garbage-collector threshold.
