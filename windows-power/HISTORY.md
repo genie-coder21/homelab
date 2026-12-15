@@ -13,3 +13,5 @@
 **2026-12-05: gaming-pc notes.** A game-streaming host was installed on the PC itself, so its desktop can be viewed from other devices on the home network. The memory profile was enabled in firmware so the RAM runs at its rated speed; a hardware stress-test tool was installed to check it, and a one-hour memory test passed with no errors.
 
 **2026-12-06: gaming-pc notes.** The code editor was set up for Python and for cloud labs: language server, basic type checking, a cloud provider toolkit and SDK, and infrastructure-as-code editor support. A text-obfuscation Python library was installed for experiments.
+
+**2026-12-15: gaming-pc notes.** The AI coding assistant's terminal gained a small side panel that lists the assistant sessions open on the gaming-pc and the server, refreshes while it is open, and says when one finishes. A set of community interface add-ons was installed after their code was checked, plus a desktop theme and a shortcut to the assistant's desktop app on the gaming-pc. The server got the same panel and add-ons.
