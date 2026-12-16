@@ -712,7 +712,7 @@ long-lived connection counts once.
 
 **Design notes.**
 - The format and the "first request only" condition live in one shared config file, and
-  each HTTPS site pulls in a one-line snippet, so the sites' normal access logs are unchanged.
+  each HTTPS site pulls in a one-line snippet next to its normal access log line.
 - The survey file deliberately has a different extension from the access logs. The
   intrusion detection reads the access logs by pattern and expects their format; a file in
   another format would only produce parse failures there.
@@ -735,3 +735,8 @@ with random user agents cannot inflate it.
 The webmail page was restored after a locally built image went missing from the cluster's
 image store. The image was reloaded from the local build cache and the pod recreated. Lesson:
 after server upgrades, verify that every locally built image is still present.
+
+## 2026-12-16: access logging
+
+Every HTTPS site names its normal access log explicitly, and the survey logging sits
+alongside it. Each site was requested to confirm the intrusion detection reads its log.
