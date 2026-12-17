@@ -740,3 +740,10 @@ after server upgrades, verify that every locally built image is still present.
 
 Every HTTPS site names its normal access log explicitly, and the survey logging sits
 alongside it. Each site was requested to confirm the intrusion detection reads its log.
+
+## 2026-12-17: secrets in URLs are masked in the access logs
+
+The web server replaces the value of any key, token or password parameter in a URL before it
+writes the access log line. The rest of the line keeps the standard format, so the intrusion
+detection reads it as usual. The setting is managed by the configuration role and applies to
+every site.
