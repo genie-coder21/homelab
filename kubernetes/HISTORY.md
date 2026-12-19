@@ -360,3 +360,8 @@ not touched.
 
 Verified: the first round evicted one app and it started on the laptop node; the others followed, and
 every app answered at its usual address afterwards.
+
+## 2026-12-19: the laptop node can use homelab-built images
+
+The laptop node can now pull images built in the homelab, in addition to public images. Its network
+access stays limited to what it needs.
