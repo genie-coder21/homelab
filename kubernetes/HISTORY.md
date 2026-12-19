@@ -345,3 +345,18 @@ What broke, and how it was fixed:
   period fixed that.
 - **Stopping an app seconds after waking it** led to one slow first request, rescued by the retry. With
   a thirty-minute idle time that does not happen outside a test.
+
+## 2026-12-18: apps return to their preferred node by themselves
+
+Apps that live on the laptop node carry a preferred node affinity. That preference only counts at the
+moment a pod is placed: when the node dropped out for a few minutes, its apps restarted on the server
+as designed, and then stayed there after the node came back.
+
+The descheduler now has a second profile for this. Every round it looks for pods that prefer a node
+but run elsewhere, and evicts them if the preferred node is ready and has room, so the scheduler places
+them at home again. It moves at most one pod per node per round and never a pod younger than twenty
+minutes, so a node that comes and goes cannot make the apps bounce. Pods without a preferred node are
+not touched.
+
+Verified: the first round evicted one app and it started on the laptop node; the others followed, and
+every app answered at its usual address afterwards.
