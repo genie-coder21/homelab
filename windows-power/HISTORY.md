@@ -17,3 +17,5 @@
 **2026-12-15: gaming-pc notes.** The AI coding assistant's terminal gained a small side panel that lists the assistant sessions open on the gaming-pc and the server, refreshes while it is open, and says when one finishes. A set of community interface add-ons was installed after their code was checked, plus a desktop theme and a shortcut to the assistant's desktop app on the gaming-pc. The server got the same panel and add-ons.
 
 **2026-12-15: gaming-pc notes, later.** The AI coding assistant's background service got stuck after a self-update, so sessions sent to the background could not be reopened. Restarting the service fixed it.
+
+**2026-12-19: gaming-pc notes.** The mapped drive to the server dropped because the server's name was being answered with IPv6 addresses only. The name is now pinned to its IPv4 address in the hosts file, and the drive is back.
