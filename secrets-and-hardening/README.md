@@ -45,6 +45,12 @@ Application passwords can't be *hashed* here: the apps have to send the real val
 
 Secrets never leave the box. Rebuilding the machine means re-entering them; a rebuild script can recreate the *slots* and list what to fill in, which is the intended behaviour.
 
+## An encrypted folder for personal documents: `hl-vault`
+
+The secret store holds small values that services need unattended. Personal documents are a different case: nothing automated needs them, so their key should not be on the machine at all. `hl-vault` is a small wrapper around gocryptfs that keeps one encrypted folder in the admin's home directory. File names and contents are both encrypted, and the encrypted folder is what the nightly backup picks up.
+
+The passphrase is typed when the folder is opened and is stored nowhere, so the folder stays protected even while the machine is running. An opened folder locks itself again after ten idle minutes, and the mount is private to the user who opened it. The wrapper has four verbs: create, open, close and status. Creating prints a recovery key once, which belongs on paper somewhere else.
+
 ## Giving a secret to a container: `hl-compose`
 
 Each stack can have a `.env.template` with `@secret:NAME` placeholders. The template is safe to commit. Starting a stack through `hl-compose` (stack name plus the usual compose arguments) then:

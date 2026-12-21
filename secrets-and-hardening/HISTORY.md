@@ -260,3 +260,13 @@ Lesson: check what a group name really contains on the version you run. The name
 ## 2026-12-14: a second thing that deletes unused images
 
 Three days later the same app lost its image again, with the fixed cleanup job reporting nothing removed. The cluster's node agent has its own image garbage collector. When the disk holding the image store passes a high-water mark (85% by default), it deletes images that no container is using until usage drops back to a low-water mark, and a scaled-to-zero app has no container. The lasting fix works at the container runtime level: locally built images are now **pinned**, a label the runtime reports to the node agent, whose garbage collector always skips pinned images. The app's deploy script pins every new build, and the other locally imported app was pinned too. Lesson: image-store pressure makes every unused image fair game, so keep the image-store disk well below the garbage-collector threshold.
+
+## 2026-12-21: an encrypted folder for personal documents
+
+The secret store covers credentials, but personal documents are not credentials and no service needs them. They got their own tool: an encrypted folder built on gocryptfs with a small wrapper, `hl-vault`, for create, open, close and status. The package went in through the same Ansible role as the other command-line tools, with a dry run first and a second run that reported no changes.
+
+The design question was where the key lives. Since nothing automated needs these files, the answer was nowhere: the passphrase is typed on open, never stored, and the folder locks itself after ten idle minutes.
+
+Before trusting it, a throwaway folder with a test passphrase went through the whole cycle: create, open, write a file, search the encrypted side for the plaintext (not found), read the open file from another account with elevated rights (refused), close, and wait out a shortened idle timer to watch it lock by itself. The file-integrity baseline was refreshed after the install.
+
+Lesson: sort data by who needs it. If no service does, the best key store is none.

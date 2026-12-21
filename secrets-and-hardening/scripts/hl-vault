@@ -1,0 +1,31 @@
+#!/bin/bash
+# hl-vault - the encrypted personal vault on the server (gocryptfs).
+#   hl-vault init     create it (asks for a new passphrase, prints the master key ONCE)
+#   hl-vault open     unlock it at ~/vault (asks for the passphrase); locks itself after 10 idle minutes
+#   hl-vault close    lock it now
+#   hl-vault status   locked or open
+# Encrypted files live in ~/.vault.enc (safe to back up). The passphrase is never stored anywhere.
+set -euo pipefail
+ENC="${HL_VAULT_ENC:-$HOME/.vault.enc}"
+MNT="${HL_VAULT_MNT:-$HOME/vault}"
+IDLE="${HL_VAULT_IDLE:-10m}"
+is_open() { mountpoint -q "$MNT"; }
+case "${1:-status}" in
+  init)
+    [ -e "$ENC/gocryptfs.conf" ] && { echo "vault already exists at $ENC"; exit 1; }
+    mkdir -p -m 700 "$ENC" "$MNT"
+    gocryptfs -init "$ENC"
+    echo; echo "Write the master key above down somewhere OFF this machine. It is the only way back in if the passphrase is lost." ;;
+  open)
+    is_open && { echo "vault is already open at $MNT"; exit 0; }
+    [ -e "$ENC/gocryptfs.conf" ] || { echo "no vault yet: run 'hl-vault init'"; exit 1; }
+    mkdir -p -m 700 "$MNT"
+    gocryptfs -idle "$IDLE" "$ENC" "$MNT"
+    echo "open at $MNT (locks after $IDLE idle, or 'hl-vault close')" ;;
+  close)
+    is_open || { echo "vault is already locked"; exit 0; }
+    fusermount -u "$MNT" && echo "locked" ;;
+  status)
+    if is_open; then echo "OPEN at $MNT"; elif [ -e "$ENC/gocryptfs.conf" ]; then echo "locked"; else echo "not created yet"; fi ;;
+  *) sed -n '2,7p' "$0"; exit 2 ;;
+esac
