@@ -270,3 +270,13 @@ The design question was where the key lives. Since nothing automated needs these
 Before trusting it, a throwaway folder with a test passphrase went through the whole cycle: create, open, write a file, search the encrypted side for the plaintext (not found), read the open file from another account with elevated rights (refused), close, and wait out a shortened idle timer to watch it lock by itself. The file-integrity baseline was refreshed after the install.
 
 Lesson: sort data by who needs it. If no service does, the best key store is none.
+
+## 2026-12-24: the assistant's remote session server becomes a boot-time service
+
+The AI coding assistant can serve its sessions to the vendor's web and phone apps, which until now only worked while someone had started it in a terminal on the server. After a power cut that meant logging in to the server first. It is now a system service that starts at boot under the ordinary user account and restarts itself if it stops. It makes outbound connections only, opens no port, and is reached through the account sign-in.
+
+Two details took some thought. The per-user runtime folder exists only while that user is logged in, so a service that must work straight after a boot cannot rely on it; the unit gets a private runtime folder of its own instead of keeping a user manager alive from boot, which can interfere with other session handling on the server. And only one such server may serve a folder at a time, so the unit was enabled but left stopped while a terminal copy was still in use.
+
+Before installing it, the same command ran as a throwaway unit with the same settings and no login environment, in a test folder, and connected. Its sandbox entry went in through the same Ansible role as every other unit, with a dry run first and a second run that reported no changes, and the file-integrity baseline was refreshed.
+
+Lesson: test a boot-time service the way boot will run it, without the environment a logged-in terminal quietly provides.
