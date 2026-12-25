@@ -747,3 +747,7 @@ The web server replaces the value of any key, token or password parameter in a U
 writes the access log line. The rest of the line keeps the standard format, so the intrusion
 detection reads it as usual. The setting is managed by the configuration role and applies to
 every site.
+
+## 2026-12-25: more mail aliases
+
+Two more aliases were added on the self-hosted alias service and tested.

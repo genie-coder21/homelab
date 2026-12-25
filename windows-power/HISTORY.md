@@ -19,3 +19,6 @@
 **2026-12-15: gaming-pc notes, later.** The AI coding assistant's background service got stuck after a self-update, so sessions sent to the background could not be reopened. Restarting the service fixed it.
 
 **2026-12-19: gaming-pc notes.** The mapped drive to the server dropped because the server's name was being answered with IPv6 addresses only. The name is now pinned to its IPv4 address in the hosts file, and the drive is back.
+
+**2026-12-24: gaming-pc notes.** The AI coding assistant's remote-access server now starts at boot as a scheduled task with a restart loop, with prefixed session names. It is the twin of the server's unit.
+
