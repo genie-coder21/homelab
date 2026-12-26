@@ -50,7 +50,7 @@ The rules that keep it safe:
 
 ## Modern command-line tools
 
-A separate playbook, `cli-tools.yml`, with one role installs a set of modern replacements for the stock command-line tools on the server: ripgrep, fd, bat, eza, zoxide, fzf, dust, gdu, duf, btop, procs, sd, delta, tealdeer, gping, trippy, doggo, xh, RustScan, hyperfine, plus the starship prompt, atuin for shell history and zellij.
+A separate playbook, `cli-tools.yml`, with one role installs a set of modern replacements for the stock command-line tools on the server: ripgrep, fd, bat, eza, zoxide, fzf, dust, dua, diskus, gdu, duf, dysk, broot, btop, procs, sd, delta, tealdeer, gping, trippy, doggo, xh, RustScan, hyperfine, plus the starship prompt, atuin for shell history and zellij.
 
 - **Two sources.** Whatever the distribution packages comes from its repositories, so it is patched with the rest of the system. The rest are release binaries pinned in the role's defaults by version, address and sha256; a download that doesn't match the hash fails the run. Updating one means changing those three values and running the playbook again.
 - **Nothing stock is removed.** The new tools sit beside the originals. Scripts and automation keep calling the standard tools.
