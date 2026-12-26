@@ -145,7 +145,7 @@ new port.
 
 | Add-on | Choice | Why |
 |---|---|---|
-| Cluster state as metrics | kube-state-metrics, scraped by the Prometheus that already existed outside the cluster; one Grafana dashboard | pending pods, stuck containers, restarts, short deployments and failed jobs on one page, without a second monitoring stack inside the cluster |
+| Cluster state as metrics | kube-state-metrics, scraped by the one existing Prometheus (outside the cluster at first; since 2026-12-25 the whole monitoring stack runs as pods, as do the intrusion-detection engine and the mail-alias service: same addresses, same data folders, each switched in seconds to a few minutes with a queued-mail and a test-ban check); one Grafana dashboard | pending pods, stuck containers, restarts, short deployments and failed jobs on one page, without a second monitoring stack inside the cluster |
 | Pod logs | the existing log collector reads every pod's log through the Kubernetes API and ships it to the existing log store | one search box for hosts, containers and pods on both nodes; nothing has to run on the second node for it |
 | Backup of the management layer | Rancher Backup operator, a nightly archive with short retention, included in the normal nightly backup | the management layer's configuration no longer exists only inside the running cluster; application data is backed up separately |
 | Benchmark scans | Rancher's compliance operator with the CIS profile for k3s | a repeatable measurement of the cluster's configuration; a scan only reads |
