@@ -150,6 +150,7 @@ new port.
 | Backup of the management layer | Rancher Backup operator, a nightly archive with short retention, included in the normal nightly backup | the management layer's configuration no longer exists only inside the running cluster; application data is backed up separately |
 | Benchmark scans | Rancher's compliance operator with the CIS profile for k3s | a repeatable measurement of the cluster's configuration; a scan only reads |
 | Restart on config change | Reloader, opt-in per workload, restricted to GitOps-owned namespaces, ConfigMaps only | Kubernetes does not restart an app when its ConfigMap changes |
+| CPU and memory per pod | the existing Prometheus reads each node's kubelet directly; one Grafana dashboard | every pod's usage by namespace and node in one place; the permission is the narrow `nodes/metrics` one, not `nodes/proxy`, which would also open the kubelet's exec endpoints; only the three series the dashboard draws are kept |
 | Right-sizing | Goldilocks with the VPA recommender only | suggested CPU and memory requests from real usage; nothing is resized automatically |
 
 **Why not the bundled monitoring chart.** It would be a second Prometheus and Grafana next to the ones
