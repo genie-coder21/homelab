@@ -117,6 +117,30 @@ def chk_containers():
     return (not bad), "\n".join(bad)
 
 
+IGNORE_WORKLOADS: set[str] = set()   # "namespace/name" of cluster workloads that may be short of ready pods
+
+
+def chk_pods():
+    """Apps that run as cluster pods are invisible to chk_containers. A Deployment, StatefulSet or DaemonSet that
+    wants pods and has fewer ready is reported. Workloads set to 0 (switched off or asleep) are not.
+    confirm=2 in CHECKS rides out a normal rollout."""
+    r = sh("kubectl", "--kubeconfig", "/etc/rancher/k3s/k3s.yaml", "get", "deploy,sts,ds", "-A", "-o", "json", timeout=40)
+    if r.returncode != 0:
+        return False, "the cluster does not answer: no pod can be checked"
+    bad = []
+    for o in json.loads(r.stdout)["items"]:
+        ns, name, st = o["metadata"]["namespace"], o["metadata"]["name"], o.get("status", {})
+        if f"{ns}/{name}" in IGNORE_WORKLOADS:
+            continue
+        if o["kind"] == "DaemonSet":
+            want, ready = st.get("desiredNumberScheduled", 0), st.get("numberReady", 0)
+        else:
+            want, ready = o["spec"].get("replicas", 1), st.get("readyReplicas", 0)
+        if want > 0 and ready < want:
+            bad.append(f"{ns}/{name}: {ready} of {want} ready")
+    return (not bad), "\n".join(bad)
+
+
 def chk_disk():
     bad = []
     for path in ("/", DATA_MOUNT):
@@ -235,6 +259,7 @@ CHECKS = {
     "mount":            (chk_mount,            TOPIC_ALERTS,   5, 1, "rotating_light",       0),
     "container-mounts": (chk_container_mounts, TOPIC_ALERTS,   5, 1, "rotating_light",       0),
     "containers":       (chk_containers,       TOPIC_ALERTS,   4, 2, "whale",                0),
+    "pods":             (chk_pods,             TOPIC_ALERTS,   4, 2, "package",              0),
     "disk":             (chk_disk,             TOPIC_ALERTS,   4, 1, "floppy_disk",          0),
     "tunnel":           (chk_tunnel,           TOPIC_ALERTS,   4, 2, "electric_plug",        0),
     "public":           (chk_public,           TOPIC_ALERTS,   4, 3, "globe_with_meridians", 0),

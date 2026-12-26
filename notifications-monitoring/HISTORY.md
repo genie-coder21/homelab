@@ -167,3 +167,6 @@ Logs were searchable, so the next step was numbers and timing. Metrics and trace
 ## 2026-11-01: a security watch
 
 A small script now pushes an alert within about a minute of an unfamiliar SSH login, an account change or a refused sudo. Alerting was tuned against a day of real logs, and the parsing was tested against crafted log lines, log rotation and a notification-server outage.
+
+**2026-12-25: the watchdog also watches pods.** Most of the server's applications moved from plain containers into the cluster that day, and the watchdog's container check could no longer see them: an application could have been down with no alert. A new check asks the cluster for every workload that wants pods and reports any that has fewer ready than it wants, after two runs in a row so that a normal rollout stays quiet. Workloads deliberately set to zero are ignored, and a cluster that does not answer is itself reported.
+
