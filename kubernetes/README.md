@@ -15,7 +15,7 @@ Docker Compose deployment** of the same app.
 | Worker pods | one Helm release per node, one StatefulSet per worker | pod = app container + display sidecar sharing an X socket; per-worker local volume for browser profiles; shared folders by hostPath on the server and NFS from the other node |
 | Gaming-pc node | WSL2 Ubuntu as a k3s **agent** (owner's choice over a Hyper-V VM) | mirrored networking so the distro shares the host's LAN address; systemd on; joined to the server through a **dedicated WireGuard tunnel** (userspace on the WSL side, which initiates), because mirrored mode delivers inbound traffic only to real Linux sockets, never to the overlay's kernel socket or to iptables hostPorts |
 | Remote display for that node's workers | a small gateway pod on the server | one port per worker, forwarded over the overlay; the node itself can't publish hostPorts |
-| Images | a private registry on the server, TLS with the homelab's own CA, basic auth | both nodes trust the CA through k3s's `registries.yaml`; pods pull with an image-pull Secret |
+| Images | a private registry on the server, TLS with the homelab's own CA, basic auth | both nodes trust the CA through k3s's `registries.yaml`; pods pull with an image-pull Secret. Since 2026-12-25 the image data sits on the bulk storage drive instead of the system disk: it is only read at pull time, pods run from each node's own copy, and every image can be rebuilt, so a slow drive costs nothing there |
 | Secrets | the TPM-bound credstore stays the single source of truth | `hl-k3s-secrets` renders Kubernetes Secrets from it straight into `kubectl apply` on stdin, nothing on disk; the other node holds no credstore and no copies |
 
 ## Why native k3s on a box that already runs Docker, UFW and a VPN
