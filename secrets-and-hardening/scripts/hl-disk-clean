@@ -7,7 +7,8 @@
 # or --force is given. A clean removes only what can be rebuilt or downloaded again and what nothing running uses:
 #   1. an optional application cache hook (APP_CACHE_HOOK): a script that trims caches of data directories not in use
 #   2. container images: tags of the IMAGE_PATTERN repositories older than the newest KEEP_BUILDS that no container
-#      uses, dangling images, and the build cache beyond CACHE_GB
+#      uses, any other unused tag older than IMG_AGE_DAYS (base images and cluster import sources are kept),
+#      dangling images, and the build cache beyond CACHE_GB
 #   3. the cluster's image store: images no container uses
 # The unit runs it as root inside a systemd sandbox (read-only system, private network, only the paths below writable).
 
@@ -17,6 +18,8 @@ GROWTH_GB=10
 MAX_AGE_DAYS=7
 KEEP_BUILDS=3
 CACHE_GB=10
+IMG_AGE_DAYS=14                                         # other unused image tags older than this may go
+IMG_BASE_RE='^(alpine|busybox|debian|ubuntu|python|rust|golang|node|nginx|httpd):'   # base images to keep
 IMAGE_PATTERN='<REGISTRY_HOST>/<APP_IMAGE_PREFIX>-'     # repositories whose old tags may go
 APP_CACHE_HOOK='<PATH_TO_APP_CACHE_TRIM_SCRIPT>'        # optional; leave as is to skip
 STATE_DIR=/var/lib/hl-disk-clean                        # StateDirectory= of the unit
@@ -51,6 +54,29 @@ if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
     docker rmi "$ref" >/dev/null 2>&1 && n=$((n+1))
   done
   echo "images: $n old tags removed"
+  # Every other image: a tag goes when no container uses its image, it is older than IMG_AGE_DAYS, it is not a
+  # base image (IMG_BASE_RE; they speed up rebuilds) and it is not the local copy of an image that was imported
+  # straight into the cluster (those cannot be pulled back). Never forced.
+  used_ids=$(docker ps -aq | xargs -r docker inspect --format '{{.Image}}' 2>/dev/null | sort -u)
+  local_imports=""; skip_other=0
+  if command -v k3s >/dev/null; then
+    # If the cluster cannot be asked, do not guess: skip the pass, or the import sources would go.
+    k3s_list=$(k3s crictl images 2>/dev/null) || skip_other=1
+    [ -n "$k3s_list" ] || skip_other=1
+    local_imports=$(echo "$k3s_list" | awk 'NR>1 && $1 ~ /^docker\.io\/library\// {sub(/^docker\.io\/library\//,"",$1); print $1":"$2}')
+  fi
+  cutoff=$(( $(date +%s) - IMG_AGE_DAYS*86400 )); m=0
+  while [ "$skip_other" = 0 ] && IFS=$'\t' read -r ref id; do
+    case "$ref" in *"<none>"*) continue;; esac
+    echo "$used_ids" | grep -qxF "$id" && continue
+    echo "$ref" | grep -qE -- "$IMG_BASE_RE" && continue
+    [ -n "$local_imports" ] && echo "$local_imports" | grep -qxF "$ref" && continue
+    created=$(date -d "$(docker inspect --format '{{.Created}}' "$ref" 2>/dev/null)" +%s 2>/dev/null) || continue
+    [ "$created" -lt "$cutoff" ] || continue
+    docker rmi "$ref" >/dev/null 2>&1 && m=$((m+1))
+  done < <(docker images --no-trunc --format '{{.Repository}}:{{.Tag}}\t{{.ID}}')
+  [ "$skip_other" = 1 ] && echo "images: other unused tags NOT checked (the cluster's image list is unavailable)"
+  echo "images: $m other unused tags older than ${IMG_AGE_DAYS} days removed"
   docker image prune -f 2>&1 | tail -1
   docker builder prune --max-used-space "${CACHE_GB}GB" -f 2>&1 | tail -1
 fi

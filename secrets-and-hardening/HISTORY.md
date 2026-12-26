@@ -280,3 +280,6 @@ Two details took some thought. The per-user runtime folder exists only while tha
 Before installing it, the same command ran as a throwaway unit with the same settings and no login environment, in a test folder, and connected. Its sandbox entry went in through the same Ansible role as every other unit, with a dry run first and a second run that reported no changes, and the file-integrity baseline was refreshed.
 
 Lesson: test a boot-time service the way boot will run it, without the environment a logged-in terminal quietly provides.
+
+**2026-12-25: the cleaner covers every unused image.** The disk cleaner only knew the image names of one application, so images left behind by every other build kept piling up: about a hundred unused tags by the time anyone looked. The cleaner now also removes any image tag that no container uses once it is two weeks old. Two kinds are kept on purpose: base images, because they make rebuilds fast, and the local copy of any image that was imported straight into the cluster, because that copy is the only source if the cluster ever loses it. A lesson about reading the numbers: the build cache looked twice its limit while the trim reported nothing to free. The total counts layers that are shared with existing images a second time; only the private part is real cache, and that part was at its limit all along.
+
