@@ -77,3 +77,7 @@ For this repository:
 - The installer and benchmark were stripped of site details, and the benchmark packet was replaced with an entirely fictional applicant.
 - The wake helper was rewritten to stand alone: Wake-on-LAN plus polling the model API, with an optional keep-awake hook.
 - A minimal generic client was added.
+
+## 2026-12-26: started by hand
+
+The model server on the gaming-pc no longer starts by itself at sign-in. Its scheduled task is kept but disabled, and the owner starts the server when a model is wanted. Callers on the always-on server treat an unreachable model as normal and use their fallback path.
