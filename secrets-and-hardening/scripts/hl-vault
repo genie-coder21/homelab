@@ -1,14 +1,14 @@
 #!/bin/bash
 # hl-vault - the encrypted personal vault on the server (gocryptfs).
 #   hl-vault init     create it (asks for a new passphrase, prints the master key ONCE)
-#   hl-vault open     unlock it at ~/vault (asks for the passphrase); locks itself after 10 idle minutes
+#   hl-vault open     unlock it at ~/vault (asks for the passphrase); locks itself after 1 idle hour
 #   hl-vault close    lock it now
 #   hl-vault status   locked or open
 # Encrypted files live in ~/.vault.enc (safe to back up). The passphrase is never stored anywhere.
 set -euo pipefail
 ENC="${HL_VAULT_ENC:-$HOME/.vault.enc}"
 MNT="${HL_VAULT_MNT:-$HOME/vault}"
-IDLE="${HL_VAULT_IDLE:-10m}"
+IDLE="${HL_VAULT_IDLE:-1h}"
 is_open() { mountpoint -q "$MNT"; }
 case "${1:-status}" in
   init)

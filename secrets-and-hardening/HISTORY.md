@@ -283,3 +283,9 @@ Lesson: test a boot-time service the way boot will run it, without the environme
 
 **2026-12-25: the cleaner covers every unused image.** The disk cleaner only knew the image names of one application, so images left behind by every other build kept piling up: about a hundred unused tags by the time anyone looked. The cleaner now also removes any image tag that no container uses once it is two weeks old. Two kinds are kept on purpose: base images, because they make rebuilds fast, and the local copy of any image that was imported straight into the cluster, because that copy is the only source if the cluster ever loses it. A lesson about reading the numbers: the build cache looked twice its limit while the trim reported nothing to free. The total counts layers that are shared with existing images a second time; only the private part is real cache, and that part was at its limit all along.
 
+## 2026-12-29: a longer idle timer for the encrypted folder
+
+The encrypted folder's idle lock went from ten minutes to one hour. Ten minutes turned out to be shorter than a normal working session: the folder would lock between two steps of the same task, and the passphrase had to be typed again each time. The wrapper's default was changed, and a single open can still ask for a different timer through an environment variable.
+
+One thing to know: the timer is fixed at the moment the folder is opened. A folder that is already open keeps the timer it started with, and the new default applies from the next open. Closing by hand still locks it immediately.
+
