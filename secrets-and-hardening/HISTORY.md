@@ -289,3 +289,13 @@ The encrypted folder's idle lock went from ten minutes to one hour. Ten minutes 
 
 One thing to know: the timer is fixed at the moment the folder is opened. A folder that is already open keeps the timer it started with, and the new default applies from the next open. Closing by hand still locks it immediately.
 
+
+## Late December 2026: certificate renewal under the web proxy's AppArmor profile
+
+Certificate renewals under the web proxy's enforced profile turned out not to go through. The certificate tool proves control of a name by writing a small temporary configuration file outside the proxy's own configuration folder and asking the proxy to test and reload with it included. The profile had no rule for that one file, so the proxy's configuration test was refused and the tool gave up. The kernel's audit log named the exact file, which made the cause a matter of reading one line.
+
+The fix was a single read rule for that file in the profile template, loaded in place through the hardening role with no restart of the proxy. The real renewal path was then checked end to end: the renewals went through, the daemons picked them up, the audit log showed no new refusals, the public sites answered exactly as before, and a second run of the role reported no changes. The file-integrity baseline was refreshed afterwards.
+
+In the same session a leftover log-rotation rule from the operating-system upgrade was removed through the role. The upgrade split one package in two and left the old rule file behind beside the new one; both named the same logs, so the nightly rotation ended with an error although the other logs were rotated. The role now removes the old file only when the new one is present.
+
+Lesson: enforce mode is only proven for the things that have run under it. Anything that runs monthly or on a long timer, such as a certificate renewal, should be run once for real straight after a profile is enforced, with the audit log open.

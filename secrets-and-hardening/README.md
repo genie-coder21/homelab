@@ -233,6 +233,7 @@ A checklist every new service follows, so hardening doesn't decay as things are 
 
 - **No-new-privileges breaks setuid/setgid helpers** that some system tools hand work to. Check what a unit calls before choosing a profile.
 - **Mount-namespace options hide mounts.** `PrivateTmp`, `ProtectSystem`, `ProtectHome` and friends give the unit its own mount namespace, so a share it mounts is invisible to the host. Units that mount things get only the options that don't need one. `ProtectHome` also covers `/run/user`, and `PrivateTmp` hides `/tmp` from test scripts.
+- **AppArmor vs helper tools.** A tool that makes a confined daemon read a file outside its usual folders fails only when it next runs, which for a certificate renewal can be weeks later. Run such tools once for real after enforcing a profile and read the audit log.
 - **AppArmor vs config validation.** rsyslog's validator can't read a temporary file outside its AppArmor profile, so a template's `validate:` fails. Write the file, validate the live tree, and stop before the restart if it fails.
 - **Socket activation undoes a stop.** Stopping rsyslog alone is reversed at once by its socket unit; stop both for a test.
 - **New-style rsyslog file actions ignore the legacy file-mode directive;** set the mode and group on each action.
