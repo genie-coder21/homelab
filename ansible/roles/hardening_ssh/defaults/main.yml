@@ -15,18 +15,23 @@ hardening_ssh_settings:
   AllowAgentForwarding: "no"
   LogLevel: VERBOSE          # logs the key fingerprint of every login
 
-# Only Ed25519 and RSA host keys are offered (the ECDSA key is removed below).
+# Host keys: ECDSA P-384 first (made by this role), RSA second. Signature keys and plain key exchange on curves under 384 bits,
+# Ed25519 included, were dropped at the end of 2026 after US government guidance to move off them; OpenSSH has no post-quantum
+# signature keys yet, so P-384 and RSA are the interim choice.
 hardening_ssh_host_keys:
-  - /etc/ssh/ssh_host_ed25519_key
+  - /etc/ssh/ssh_host_ecdsa_key
   - /etc/ssh/ssh_host_rsa_key
 
 # Algorithm set from the ssh-audit hardening guide.
 # Put mlkem768x25519-sha256 (the NIST-standard post-quantum hybrid) first in the key-exchange list where the
-# installed OpenSSH supports it.
-hardening_ssh_kex: sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+# installed OpenSSH supports it. The classical fallbacks are P-384 and two large Diffie-Hellman groups.
+hardening_ssh_kex: sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp384,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
 hardening_ssh_ciphers: chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
 hardening_ssh_macs: hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
-hardening_ssh_host_key_algorithms: ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com
+hardening_ssh_host_key_algorithms: ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com
+# Login keys the server accepts: the same two families. A key of any other type is refused even when it is
+# listed in authorized_keys, so replace client keys BEFORE applying this.
+hardening_ssh_pubkey_algorithms: ecdsa-sha2-nistp384,ecdsa-sha2-nistp384-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com
 
 # Extra per-host lines (e.g. client keep-alives on the vps), as a dict in host_vars.
 hardening_ssh_extra: {}

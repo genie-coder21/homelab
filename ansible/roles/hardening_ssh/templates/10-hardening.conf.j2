@@ -10,6 +10,7 @@ KexAlgorithms {{ hardening_ssh_kex }}
 Ciphers {{ hardening_ssh_ciphers }}
 MACs {{ hardening_ssh_macs }}
 HostKeyAlgorithms {{ hardening_ssh_host_key_algorithms }}
+PubkeyAcceptedAlgorithms {{ hardening_ssh_pubkey_algorithms }}
 {% for k, v in hardening_ssh_extra.items() %}
 {{ k }} {{ v }}
 {% endfor %}

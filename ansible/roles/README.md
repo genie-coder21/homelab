@@ -5,7 +5,7 @@ Inventory groups: `linux` = the server (local connection), `cloud` = the vps (SS
 
 | Role | Tag | Hosts | What |
 |---|---|---|---|
-| `hardening_ssh` | `ssh` | both | sshd drop-in rendered from defaults (key-only, pinned algorithm set), sshd_config mode, no ECDSA host key |
+| `hardening_ssh` | `ssh` | both | P-384 host key, sshd drop-in rendered from defaults (key-only, pinned algorithm set, P-384 and RSA keys only), sshd_config mode |
 | `hardening_os` | `os` | both | kernel sysctl, no core dumps, unused protocol modules blocked, login banners, hash rounds, and host-specific items |
 | `hardening_docker_daemon` | `docker` | server | `/etc/docker/daemon.json`, **no handler, never restarts docker** |
 | `hardening_base` | `base` | both | process accounting, `compilers` group, umask 027, SysRq off, boot-loader password for editing only |

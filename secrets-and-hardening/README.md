@@ -76,7 +76,7 @@ Secrets the gaming-pc needs (e.g. a notification token) are fetched once over SS
 
 - **SSH accepts public keys only.** Password and keyboard-interactive authentication are off, root login is off, there are few auth tries and a short grace time. All of this lives in a **drop-in** under `sshd_config.d/`, so the distribution's main config stays untouched and upgrades merge cleanly. The config is validated before every reload.
 - SSH is **socket-activated**. systemd holds the port and starts the daemon per connection, so "service inactive" is normal; check the socket instead.
-- **A modern algorithm set is pinned in the same drop-in** (post-quantum hybrid and curve25519 key exchange, AEAD ciphers, encrypt-then-MAC, Ed25519 and RSA host keys only, per the ssh-audit hardening guide). The ECDSA host key was retired; clients that had pinned it drop it on their own through OpenSSH's host-key update. Agent forwarding is off and each login logs the key fingerprint used.
+- **A modern algorithm set is pinned in the same drop-in** (post-quantum hybrid key exchange with P-384 and large Diffie-Hellman groups as fallbacks, AEAD ciphers, encrypt-then-MAC, per the ssh-audit hardening guide). Host keys and login keys are ECDSA P-384 with RSA as the second choice; other key types are refused. Agent forwarding is off and each login logs the key fingerprint used.
 - **Host key fingerprints are recorded** so a new client can verify the server on first connect.
 - **The client's private key is the only way in over SSH**, so keep a backup of it and a separate local-console recovery path.
 

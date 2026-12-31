@@ -186,8 +186,8 @@ runs at home, and the VPS is the only thing the internet talks to.
 ### Key-only SSH, management over the tunnel
 Both machines use public-key-only SSH with root login disabled and a short auth window,
 set in a drop-in rather than the main config (`templates/sshd-hardening.conf.example`).
-The drop-in also pins a modern algorithm set (post-quantum hybrid and curve25519 key
-exchange, AEAD ciphers, encrypt-then-MAC, Ed25519 and RSA host keys only) following the
+The drop-in also pins a modern algorithm set (post-quantum hybrid and P-384 key
+exchange, AEAD ciphers, encrypt-then-MAC, P-384 and RSA host and login keys only) following the
 ssh-audit hardening guide for the distribution, and weak Diffie-Hellman moduli were
 filtered out. On the VPS the web server's global TLS default is also limited to TLS 1.2
 and 1.3, so no server block can fall back to older protocols. For the key exchange it

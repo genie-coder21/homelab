@@ -299,3 +299,20 @@ The fix was a single read rule for that file in the profile template, loaded in 
 In the same session a leftover log-rotation rule from the operating-system upgrade was removed through the role. The upgrade split one package in two and left the old rule file behind beside the new one; both named the same logs, so the nightly rotation ended with an error although the other logs were rotated. The role now removes the old file only when the new one is present.
 
 Lesson: enforce mode is only proven for the things that have run under it. Anything that runs monthly or on a long timer, such as a certificate renewal, should be run once for real straight after a profile is enforced, with the audit log open.
+
+## 2026-12-31: SSH keys to P-384, a pre-shared key on every tunnel, the mail hybrid
+
+At the end of 2026 US government agencies published guidance to move off elliptic curves smaller than 384 bits on a faster schedule, naming both P-256 and Ed25519. Nothing in the most urgent group of that guidance was in use here. The curves in the slower group were: every SSH host key and login key was Ed25519.
+
+OpenSSH has no post-quantum signature keys yet, so the available step was ECDSA P-384 with RSA as the second choice. Every SSH server now has a P-384 host key and accepts only P-384 or RSA login keys, and every client key was replaced. Key exchange keeps the post-quantum hybrid first; the plain curve25519 exchange was removed, with P-384 and two large Diffie-Hellman groups left as fallbacks for older clients.
+
+The order mattered more than the settings, because the machines being changed are reached over the same SSH they were changing. For each server: open a second standing session first; add the new host key and offer it beside the old one; reload, never restart, and test a brand-new connection; add the new login key beside the old one and test with only that key; switch the client configuration and test every route to the server; and only then remove the old key and the old algorithms. Afterwards the services that use SSH were run for real and the journal was searched for key and host-key failures.
+
+What was learned along the way:
+
+- A client keeps preferring the host key type it already trusts. Offering a new key beside the old one teaches the client the new key, but it goes on using the old one until the server stops offering it. The old key has to be removed on the server to finish the move.
+- Read a server's new host key over the session that is already trusted, and add it to the client's list before removing the old entry. Removing first leaves no trusted path for a moment.
+- A script that names a key file by its old name keeps working if the old name becomes a link to the new key. That turns "find every reference" from a precondition into a cleanup.
+- The installer that sets up new machines carries its own list of login keys. It had to be rebuilt too, or the next new machine would have been given keys the servers refuse.
+
+In the same pass the last tunnel without a pre-shared key got one per node, switched on all ends in a single run while workloads kept running, and the mail daemon on the VPS was set to offer the post-quantum hybrid group first, with the classical groups kept behind it for other mail servers. The VPS was then brought up to date; its firewall rules and listening ports were compared before and after and matched.

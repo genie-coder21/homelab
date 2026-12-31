@@ -2,6 +2,27 @@
 # SAFETY: this role NEVER restarts sshd. A changed drop-in notifies a handler that runs `sshd -t` first and
 # only then *reloads* ssh (existing sessions survive a reload). Always run --check --diff first: on the vps
 # a bad sshd config would lock you out of the public front door.
+# The P-384 host key is made BEFORE the drop-in is written: the drop-in names the key, and the config test
+# fails when the file is missing. A missing key or a 256-bit one is replaced; a 384-bit one is kept.
+- name: Size of the ECDSA host key
+  ansible.builtin.shell: "ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub 2>/dev/null | awk '{print $1}'"
+  register: hardening_ssh_ecdsa_bits
+  changed_when: false
+  check_mode: false
+
+- name: ECDSA P-384 host key
+  ansible.builtin.shell: "rm -f /etc/ssh/ssh_host_ecdsa_key /etc/ssh/ssh_host_ecdsa_key.pub && ssh-keygen -q -t ecdsa -b 384 -N '' -f /etc/ssh/ssh_host_ecdsa_key"
+  when: hardening_ssh_ecdsa_bits.stdout != '384'
+
+# With a restrictive umask under sudo the public half is created unreadable for ordinary users.
+- name: ECDSA host key public half readable
+  ansible.builtin.file:
+    path: /etc/ssh/ssh_host_ecdsa_key.pub
+    owner: root
+    group: root
+    mode: "0644"
+  ignore_errors: "{{ ansible_check_mode }}"   # a dry run before the key exists has no file to look at
+
 - name: SSH hardening drop-in
   ansible.builtin.template:
     src: 10-hardening.conf.j2
@@ -19,13 +40,3 @@
     owner: root
     group: root
     mode: "{{ hardening_ssh_main_config_mode }}"
-
-# The drop-in pins HostKey anyway; this only stops a regenerated ECDSA key (ssh-keygen -A, a package
-# reinstall) lying around.
-- name: No ECDSA host key
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/ssh/ssh_host_ecdsa_key
-    - /etc/ssh/ssh_host_ecdsa_key.pub

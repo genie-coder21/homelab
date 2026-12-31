@@ -8,11 +8,17 @@
 - name: Hardening baseline (both Linux hosts)
   hosts: linux:cloud
   roles:
-    - { role: hardening_ssh,     tags: [ssh] }       # sshd drop-in, sshd_config mode, no ECDSA host key
+    - { role: hardening_ssh,     tags: [ssh] }       # P-384 host key, sshd drop-in, sshd_config mode
     - { role: hardening_os,      tags: [os] }        # sysctl, no core dumps, module blacklist, banners
     - { role: hardening_base,    tags: [base] }      # process accounting, compilers, umask, sysrq, boot loader
     - { role: hardening_systemd, tags: [systemd] }   # per-unit sandbox drop-ins
     - { role: hardening_logging, tags: [logging] }   # remote log shipping
+
+# Its own play: every host that holds an end of a tunnel belongs in `hosts`, and the tag is run WITHOUT --limit,
+# so all ends of a tunnel switch in the same task. A one-sided key fails the next handshake.
+- name: WireGuard pre-shared keys (every tunnel end)
+  hosts: linux:cloud
+  roles:
     - { role: hardening_wireguard, tags: [wireguard] } # pre-shared key on the tunnel, never restarts it
 
 - name: Server-only hardening
