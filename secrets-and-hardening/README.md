@@ -111,6 +111,8 @@ Secrets the gaming-pc needs (e.g. a notification token) are fetched once over SS
 - **Build caches grow without limit.** Repeated image rebuilds left about 255 GB of stale layers and took the system disk to 71 %. Trimming to a fixed size after each build and daily keeps recent layers (fast rebuilds) without the growth.
 - **Capping one kind of leftover is not enough.** With the build cache capped, the disk still filled: every deploy left more image tags, the cluster kept its own copies of old images, and an application accumulated many per-profile cache directories, each with its own re-downloadable components. The disk job now triggers on free space and on growth instead of on one artefact type, and prints what it freed.
 - **A sandboxed cleanup job needs a minimal, explicit permission grant to reach its targets.** Test the sandbox with the real command before installing it; a profile that is too strict fails quietly on the deletes.
+- **A sandbox is inherited by everything started inside it.** A service that may not create set-user-ID files cannot run a package upgrade either, and neither can a terminal multiplexer started from it. Start package work as a transient unit from the service manager.
+- **A release upgrade can tighten mandatory access control under running workloads.** After one, read the audit log for refusals before trusting "all pods running": a container whose helper process is refused a signal can hang without a single log line.
 - **Docker can beat the disk at boot.** Without the mount dependency, containers start against the empty mountpoint and run "healthy" while blind. Make the dependency explicit and monitor for the symptom too.
 
 ## Auditing and integrity

@@ -316,3 +316,22 @@ What was learned along the way:
 - The installer that sets up new machines carries its own list of login keys. It had to be rebuilt too, or the next new machine would have been given keys the servers refuse.
 
 In the same pass the last tunnel without a pre-shared key got one per node, switched on all ends in a single run while workloads kept running, and the mail daemon on the VPS was set to offer the post-quantum hybrid group first, with the classical groups kept behind it for other mail servers. The VPS was then brought up to date; its firewall rules and listening ports were compared before and after and matched.
+
+## 2026-12-31: the server moves to the next long-term release
+
+The server was upgraded in place to the next Ubuntu long-term release, the same step the VPS took earlier in the month. The reason is cryptography: the new release ships the SSH and TLS libraries that carry the standardised post-quantum key exchange, which the old release will never receive through updates.
+
+**Preparation.** A written runbook, a fresh backup, and a small script that records an inventory before and after (enabled units, timers, listening ports, firewall rules, mounts, exports, tunnels, kernel settings, cluster workloads, public status codes) so the two can be compared line by line. The upgrade was kept to one kind of change at a time, so that secrets sealed to the machine would still open afterwards.
+
+**What went wrong during the upgrade, and the fixes.**
+- The upgrader stopped early with "operation not permitted" while unpacking a package that ships a set-user-ID program. The cause was inheritance: the upgrade had been started from inside a sandboxed service whose hardening forbids creating set-user-ID files, and every child process inherits that filter. Package work is now always started as a transient unit by the service manager itself, so it inherits nothing.
+- A newer build of the target release's Python, installed earlier from a third-party archive, owned files the distribution's own package wanted. Those packages were removed and the upgrade resumed.
+- While the privilege-escalation tool was being replaced there was a short period with no working copy of it. A temporary root timer, set up beforehand for exactly this case, ran the repair and was removed afterwards.
+
+**What the new release changed at first boot, and the fixes.**
+- **Mandatory access control and the cluster's containers.** Containers that run with no-new-privileges now carry a two-part security label, and the container runtime's stock profile only allows signals and tracing between processes with the plain one. Signals inside a container were refused: a privilege-dropping helper spun forever and one database pod never started, and language runtimes that signal their own threads were degraded. The fix is an own copy of the runtime's profile with two added rules for the new label, loaded before the cluster starts (the runtime keeps a profile that is already loaded). The refusals are written to the audit log, not the kernel log, which is where to look first.
+- **Mandatory access control and the tunnel helper.** The release confines the tunnel start-up tool. A tunnel whose configuration calls one of our own hook scripts failed to start until that script was named in the profile's local override file.
+- **Audit rules load earlier in boot.** One watched path does not exist that early, and a single failing rule failed the whole unit. The rules file now tells the loader to continue past such a rule.
+- Package defaults came back for one accounting setting; the hardening playbook's dry run showed it and the role put it back.
+
+**Result.** The before and after inventories match where they should (firewall, exports, tunnels, kernel settings, sealed secrets, boot measurement, cluster nodes, public status codes). The server's SSH now offers the standardised post-quantum hybrid first, with the older hybrid kept for clients that need it, proven with real connections. The file-integrity baseline was rebuilt for the new release.
