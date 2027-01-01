@@ -337,3 +337,18 @@ The server was upgraded in place to the next Ubuntu long-term release, the same 
 **Result.** The before and after inventories match where they should (firewall, exports, tunnels, kernel settings, sealed secrets, boot measurement, cluster nodes, public status codes). The server's SSH now offers the standardised post-quantum hybrid first, with the older hybrid kept for clients that need it, proven with real connections. The file-integrity baseline was rebuilt for the new release.
 
 **Remote desktop after the upgrade.** The desktop environment on the new release has no X11 session any more, and the remote-desktop server used until now can only start X11 sessions: the login succeeded and the desktop ended at once. It was switched off and replaced by the desktop's own remote-desktop server in its system-wide "remote login" mode, which shows the normal login screen over the connection and then a headless Wayland session. It has its own P-384 certificate and a separate connection credential that lives in the secret store. One thing to check after setting that credential: the tool wrote its credentials file readable by everyone, so the mode was tightened to owner-only straight away.
+
+## 2027-01-01: service keys follow the login keys to P-384
+
+The day before, every machine login key and host key had moved to ECDSA P-384. That left the keys that are not logins: the per-repository deploy keys the nightly Git backup pushes with, the read-only deploy key the GitOps controller pulls with, and the key pair of one internal worker that accepts a single forced command over SSH.
+
+All of them were replaced with P-384 keys, each with the same overlap method so nothing stopped working in between:
+
+1. Add the new public key next to the old one.
+2. Switch the private half in the TPM-sealed secret store (and, for the GitOps controller, in its cluster secret).
+3. Prove the new key with a real run: a backup run, two controller polls, a real job on the worker.
+4. Only then remove the old public key, and prove it again.
+
+**What went wrong:** a small watchdog service reads its key once, when it starts. It kept using the old key from memory, so it worked right up to the moment the old public key was removed, then reported the worker as unreachable. Restarting that service fixed it. The lesson is now in the runbook: after replacing a key, restart every long-running service that loads it, before removing the old one, and check the server's log for which key each client really used.
+
+**Key file names were left alone.** Some files still carry the old key type in their name. The names are baked into an image and several configs, and SSH does not care what a key file is called, so renaming them was judged not worth a rebuild.
