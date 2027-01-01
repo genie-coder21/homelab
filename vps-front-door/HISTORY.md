@@ -751,3 +751,10 @@ every site.
 ## 2026-12-25: more mail aliases
 
 Two more aliases were added on the self-hosted alias service and tested.
+
+## 2027-01-01: cloud command-line tool after the release upgrade
+
+The cloud provider's command-line tool runs in its own Python environment, which needed
+attention after the server's release upgrade. It was fixed and then checked with a read-only
+query.
+Lesson: a release upgrade needs a pass over every isolated Python environment.
