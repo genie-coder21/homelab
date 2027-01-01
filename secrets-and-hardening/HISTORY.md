@@ -366,3 +366,9 @@ The server's firmware was brought up to the current release from inside the oper
 Also learned: compare against the firmware's own version string before deciding how far behind a machine is.
 
 The same day the packages left over from the release upgrade were removed, after checking the list by hand that both kernels and everything in use stayed.
+
+## 2027-01-01: cleaning up after the release upgrade
+
+With the new release settled, the server was tidied. The old remote desktop server, replaced by the desktop's built-in remote login the day before, was uninstalled along with its configuration (a copy of the configuration is kept for a week). Configuration left behind by packages that no longer exist was purged, the package download cache was emptied, and old inactive application revisions were removed. About 4 GB came back.
+
+The work ran as its own system job, outside the assistant's sandboxed session, for the reason learned during the upgrade. Afterwards the remote login (with a live session open throughout), file shares, containers, cluster and SSH were checked, and the automation comments that still named the old remote desktop server were reworded.
