@@ -352,3 +352,17 @@ All of them were replaced with P-384 keys, each with the same overlap method so 
 **What went wrong:** a small watchdog service reads its key once, when it starts. It kept using the old key from memory, so it worked right up to the moment the old public key was removed, then reported the worker as unreachable. Restarting that service fixed it. The lesson is now in the runbook: after replacing a key, restart every long-running service that loads it, before removing the old one, and check the server's log for which key each client really used.
 
 **Key file names were left alone.** Some files still carry the old key type in their name. The names are baked into an image and several configs, and SSH does not care what a key file is called, so renaming them was judged not worth a rebuild.
+
+## 2027-01-01: a firmware update on a headless server, and what it does to sealed secrets
+
+The server's firmware was brought up to the current release from inside the operating system, using the standard Linux firmware update service.
+
+**The worry beforehand** was the TPM. The server's secrets are sealed to it, and a firmware update can change what the TPM measures. So a temporary root-only copy of the secrets was made first, with a script that can re-seal them from it. After the update every secret opened, each was compared against the copy, and the copy was destroyed the same hour.
+
+**What went wrong:** the first attempt did nothing. The update service normally queues the flash by adding a one-time boot entry, and on this machine that entry did not survive the restart, so it simply started the operating system again on the old firmware. The fix was the service's other mode, where the boot loader starts the updater for one boot, with no extra boot entry.
+
+**The trap in that mode:** the boot loader here is password-protected, with only the normal operating-system entries allowed to start unattended. The updater's menu entry is created protected, so on a server with no keyboard it would have waited at a password prompt forever. It was marked to start unattended for that one boot, and the mode was switched off again afterwards.
+
+Also learned: compare against the firmware's own version string before deciding how far behind a machine is.
+
+The same day the packages left over from the release upgrade were removed, after checking the list by hand that both kernels and everything in use stayed.
